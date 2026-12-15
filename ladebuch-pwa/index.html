@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Ladebuch" />
+<meta name="theme-color" content="#e7e4db" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<title>Ladebuch</title>
+<style>
+:root{
+  --bg:#e7e4db;          /* helle Werkbank */
+  --panel:#f6f4ec;       /* Karte */
+  --panel-2:#efece2;     /* Innenfläche */
+  --line:#d2cec1;        /* Kanten */
+  --line-soft:#e0ddd1;
+  --ink:#232a30;         /* Text */
+  --ink-dim:#6b747d;     /* Sekundär */
+  --brass:#9a7621;       /* Messing – Messwerte (dunkel genug für Hell) */
+  --brass-dim:#8a7444;
+  --brass-fill:#c1953e;  /* Messing – Buttonfläche */
+  --signal:#c0432f;      /* Druckanzeichen */
+  --ok:#5e7d4a;
+  --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:var(--sans);
+  background:var(--bg);
+  color:var(--ink);
+  padding:14px 14px calc(20px + env(safe-area-inset-bottom));
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------- Skalenstrich-Signatur (Pulverwaagen-Graduierung) ---------- */
+.scale-strip{
+  height:14px;
+  background:
+    repeating-linear-gradient(90deg,
+      var(--brass-dim) 0, var(--brass-dim) 1px, transparent 1px, transparent 8px),
+    repeating-linear-gradient(90deg,
+      var(--brass) 0, var(--brass) 1.5px, transparent 1.5px, transparent 40px);
+  background-size:100% 7px, 100% 14px;
+  background-position:bottom left, bottom left;
+  background-repeat:repeat-x;
+  opacity:.85;
+}
+.scale-strip.small{height:9px;opacity:.5;}
+
+/* ---------- Kopf ---------- */
+header{margin-bottom:18px;}
+.masthead{display:flex;align-items:baseline;gap:10px;padding:6px 2px 10px;}
+.masthead h1{
+  margin:0;font-size:24px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+}
+.masthead .tag{
+  font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--ink-dim);
+  text-transform:uppercase;
+}
+.masthead .spacer{flex:1;}
+.head-actions{display:flex;gap:8px;padding-top:10px;}
+
+/* Reiter */
+.tabs{display:flex;gap:4px;margin-top:12px;}
+.tab{
+  flex:1;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);
+  color:var(--ink-dim);cursor:pointer;
+}
+.tab.active{background:var(--brass-fill);border-color:var(--brass-fill);color:#2a2210;font-weight:600;}
+
+/* Auswertung Schießbuch */
+.stats{padding:12px 14px;margin-bottom:14px;}
+.stats-row{display:flex;gap:14px;margin-bottom:10px;flex-wrap:wrap;}
+.stat{display:flex;flex-direction:column;gap:2px;min-width:88px;}
+.stat-k{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);}
+.stat-v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:18px;color:var(--brass);}
+.stat-v small{font-size:11px;color:var(--brass-dim);}
+.spark-wrap{display:flex;flex-direction:column;gap:5px;}
+.spark{display:block;margin-top:2px;}
+.spark-empty{font-size:11px;color:var(--ink-dim);}
+.foto-pill{font-family:var(--mono);font-size:10px;color:var(--ink-dim);border:1px solid var(--line);border-radius:9px;padding:2px 7px;}
+.ladung-ref{margin:8px 0;padding:8px 10px;background:var(--panel);border:1px solid var(--line-soft);border-radius:6px;}
+.kalt-check{margin-top:12px;font-size:13px;}
+.field-wide{grid-column:1 / -1;}
+.flag-row{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft);}
+.flag-check{font-size:13px;}
+.flag-check-standard input{accent-color:var(--brass-fill);}
+.standard-pill{
+  font-family:var(--mono);font-size:10px;color:#2a2210;background:var(--brass-fill);
+  border-radius:9px;padding:2px 8px;font-weight:700;
+}
+.hunt-pill{
+  font-family:var(--mono);font-size:10px;color:var(--ok);border:1px solid var(--ok);
+  border-radius:9px;padding:2px 7px;
+}
+.card.is-standard{border-color:var(--brass-fill);}
+.standard-banner{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  background:var(--panel);border:1.5px solid var(--brass-fill);border-radius:8px;
+  padding:11px 14px;margin-bottom:14px;
+}
+.standard-banner .sb-title{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--brass-dim);}
+.standard-banner .sb-line{font-size:13.5px;color:var(--ink);}
+.standard-banner .sb-sub{font-family:var(--mono);font-size:11px;color:var(--ink-dim);}
+
+/* MOA-Live-Anzeige im Formular */
+.moa-live .moa-readout{
+  font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px;
+  color:var(--brass);padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);
+}
+
+/* Einzelschuss-Tabelle */
+.shots-block{margin-top:14px;border-top:1px solid var(--line-soft);padding-top:12px;}
+.shots-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.shots-table{display:flex;flex-direction:column;gap:5px;margin-bottom:6px;}
+.shots-row{display:grid;grid-template-columns:24px 1fr 1fr 1fr 28px;gap:6px;align-items:center;}
+.shots-header{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-dim);}
+.shots-header span{padding-left:2px;}
+.shots-idx{font-family:var(--mono);font-size:12px;color:var(--ink-dim);text-align:center;}
+.shots-row input{
+  font-family:var(--mono);font-size:13px;padding:6px 7px;border:1px solid var(--line);border-radius:5px;
+  background:var(--panel-2);color:var(--ink);width:100%;
+}
+.shots-del{background:transparent;border:none;color:var(--ink-dim);cursor:pointer;font-size:13px;}
+.shots-del:hover{color:var(--signal);}
+
+/* V0-Statistik in Detailansicht */
+.v0stats{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;padding:10px 12px;background:var(--panel);border:1px solid var(--line-soft);border-radius:6px;}
+.v0stats .stat-v{font-size:16px;}
+.v0stats .stat-v small{font-size:9px;color:var(--brass-dim);margin-left:2px;}
+
+/* Streubild */
+.scatter-wrap{margin:10px 0;}
+.scatter{margin-top:6px;border:1px solid var(--line-soft);border-radius:6px;background:var(--panel);}
+
+/* Waffen-Karten */
+.weapon-head{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;}
+.weapon-name{font-size:15px;font-weight:600;}
+.weapon-sub{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);margin-top:2px;}
+.weapon-notes{font-size:12.5px;color:var(--ink);margin-top:6px;}
+.weapon-used{font-family:var(--mono);font-size:10px;color:var(--brass-dim);margin-top:6px;}
+.weapon-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0;}
+
+/* Geschoss-Karten (wie Waffen) */
+.bullet-sub{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);margin-top:2px;}
+.bullet-anlagen{margin-top:8px;display:flex;flex-direction:column;gap:3px;}
+.bullet-anlage-row{font-size:12px;color:var(--ink);display:flex;gap:6px;flex-wrap:wrap;}
+.bullet-anlage-row .k2{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-dim);}
+.anlage-block{margin-top:14px;border-top:1px solid var(--line-soft);padding-top:12px;}
+.anlage-row{display:grid;grid-template-columns:1.3fr 1fr 1fr 28px;gap:6px;align-items:end;margin-bottom:8px;}
+.anlage-row .field{gap:3px;}
+.anlage-row label{font-size:8.5px;}
+.anlage-del{background:transparent;border:none;color:var(--ink-dim);cursor:pointer;font-size:13px;padding-bottom:9px;}
+.anlage-del:hover{color:var(--signal);}
+
+/* Geschoss-Filter & Gruppierung im Ladebuch/Schießbuch */
+.filter-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.filter-row label{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);white-space:nowrap;}
+.filter-row select{
+  font-family:var(--mono);font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;
+  background:var(--panel-2);color:var(--ink);flex:1;
+}
+.bullet-group{margin-bottom:14px;}
+.bullet-group-head{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--panel-2);border:1px solid var(--line);border-radius:6px;
+  padding:9px 12px;cursor:pointer;color:var(--ink);text-align:left;margin-bottom:8px;
+}
+.bullet-group-title{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.03em;}
+.bullet-group-count{font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);}
+.bullet-group-chev{font-size:11px;color:var(--brass);flex-shrink:0;}
+.bullet-group-body{display:flex;flex-direction:column;gap:10px;}
+.bullet-group-body.closed{display:none;}
+
+/* Migration alter Freitext-Geschossdaten */
+.migration-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  background:var(--panel);border:1px solid var(--brass-fill);border-radius:8px;
+  padding:11px 14px;margin-bottom:14px;
+}
+.migration-banner p{margin:0;font-size:12.5px;line-height:1.4;}
+.migration-group{border:1px solid var(--line-soft);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--panel);}
+.migration-group .grid{margin-top:8px;}
+.migration-group-old{font-family:var(--mono);font-size:11px;color:var(--ink-dim);}
+.label-warning-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  background:var(--panel);border:1px solid var(--signal);border-radius:8px;
+  padding:11px 14px;margin-bottom:14px;
+}
+.label-warning-banner p{margin:0;font-size:12.5px;line-height:1.4;color:var(--signal);}
+
+/* ---------- Buttons ---------- */
+.btn{
+  font-family:var(--sans);font-size:13px;font-weight:600;
+  padding:9px 14px;border-radius:6px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.btn:active{transform:translateY(1px);}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:5px;}
+.btn-brass{background:var(--brass-fill);border-color:var(--brass-fill);color:#2a2210;}
+.btn-quiet{background:transparent;border-color:var(--line);color:var(--ink-dim);}
+.btn-danger{background:transparent;border-color:#d9b3ab;color:var(--signal);}
+.btn-block{width:100%;justify-content:center;}
+
+/* ---------- Kaliber-Leiste ---------- */
+.caliber-bar{margin-bottom:16px;}
+.caliber-label{
+  font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-dim);margin:0 2px 6px;
+}
+.caliber-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;}
+.chip{
+  flex-shrink:0;display:flex;align-items:center;border-radius:6px;overflow:hidden;
+  border:1px solid var(--line);background:var(--panel-2);
+}
+.chip.active{border-color:var(--brass);background:var(--panel);}
+.chip-btn{
+  background:transparent;border:none;color:var(--ink);cursor:pointer;
+  font-family:var(--mono);font-size:13px;padding:9px 4px 9px 12px;white-space:nowrap;
+}
+.chip.active .chip-btn{color:var(--brass);}
+.chip-count{
+  font-family:var(--mono);font-size:10px;color:var(--ink-dim);padding:0 4px 0 6px;
+}
+.chip-del{background:transparent;border:none;color:var(--ink-dim);padding:9px 10px 9px 4px;cursor:pointer;font-size:12px;}
+.chip-add{
+  flex-shrink:0;border:1px dashed var(--line);background:transparent;color:var(--ink-dim);
+  border-radius:6px;padding:9px 14px;font-size:13px;cursor:pointer;white-space:nowrap;
+}
+.add-row{display:flex;gap:8px;margin-top:8px;}
+.add-row input{
+  flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+  padding:9px 10px;border-radius:6px;font-size:14px;font-family:var(--mono);
+}
+.add-row input:focus{outline:none;border-color:var(--brass);}
+
+/* ---------- Hauptbereich ---------- */
+.main-head{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px;gap:10px;}
+.main-head h2{
+  margin:0;font-size:19px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  font-family:var(--mono);color:var(--brass);
+}
+.empty{color:var(--ink-dim);font-size:13.5px;padding:26px 4px;text-align:center;line-height:1.5;}
+
+/* ---------- Ladungs-Karten ---------- */
+.entries{display:flex;flex-direction:column;gap:10px;}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;
+}
+.entry-head{
+  width:100%;display:flex;align-items:stretch;gap:0;background:transparent;border:none;
+  padding:0;cursor:pointer;text-align:left;color:var(--ink);
+}
+.charge-block{
+  flex-shrink:0;width:104px;padding:12px 10px 10px 14px;
+  border-right:1px solid var(--line-soft);
+  display:flex;flex-direction:column;justify-content:center;
+}
+.charge-gr{
+  font-family:var(--mono);font-variant-numeric:tabular-nums;
+  font-size:22px;font-weight:600;color:var(--brass);line-height:1.05;
+}
+.charge-gr small{font-size:11px;font-weight:400;color:var(--brass-dim);margin-left:2px;}
+.charge-g{
+  font-family:var(--mono);font-variant-numeric:tabular-nums;
+  font-size:10.5px;color:var(--ink-dim);margin-top:2px;
+}
+.entry-meta{flex:1;min-width:0;padding:11px 12px 9px;display:flex;flex-direction:column;gap:2px;}
+.entry-line1{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.entry-line2{
+  font-family:var(--mono);font-size:11px;color:var(--ink-dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.entry-side{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:4px;padding:0 12px;}
+.entry-date{font-family:var(--mono);font-size:10px;color:var(--ink-dim);}
+.warn-pill{
+  font-family:var(--mono);font-size:10px;color:var(--signal);
+  border:1px solid #d9b3ab;border-radius:9px;padding:2px 7px;
+}
+.entry-body{border-top:1px solid var(--line-soft);padding:12px 14px 14px;display:none;background:var(--panel-2);}
+.entry-body.open{display:block;}
+.detailgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-bottom:10px;}
+.k{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);}
+.v{display:block;font-size:13.5px;margin-top:2px;}
+.v.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;}
+.notes{
+  font-size:13px;background:var(--panel);border:1px solid var(--line-soft);
+  border-radius:6px;padding:9px 11px;margin:10px 0;color:var(--ink);line-height:1.45;
+}
+.flags{margin:10px 0;border-left:2px solid var(--signal);padding-left:10px;}
+.flags-title{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--signal);}
+.flags ul{margin:5px 0 0;padding-left:16px;}
+.flags li{font-size:12.5px;margin-bottom:3px;color:var(--ink);}
+.entry-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+
+/* ---------- Aufkleber-Vorschau (repräsentiert den Druck: schwarz auf weiß) ---------- */
+.label-preview-wrap{margin:12px 0 2px;}
+.label-preview{
+  margin-top:6px;width:250px;max-width:100%;aspect-ratio:255/142;
+  border:1.5px solid #111;border-radius:2px;background:#fdfdfa;color:#111;
+  padding:9px 12px;display:flex;flex-direction:column;gap:1px;
+}
+.lp-cal{font-weight:800;font-size:17px;text-transform:uppercase;letter-spacing:.04em;line-height:1.05;}
+.lp-pow{font-size:10.5px;color:#555;}
+.lp-chg{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:600;font-size:15px;}
+.lp-bul{font-size:10.5px;}
+.lp-meta{font-size:9px;color:#555;}
+.lp-date{font-size:8.5px;color:#888;margin-top:auto;}
+
+/* ---------- Formular ---------- */
+.form{padding:14px;margin-bottom:14px;}
+.form-title{
+  font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-dim);margin:0 0 12px;
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px 12px;}
+.field{display:flex;flex-direction:column;gap:4px;}
+.field label{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-dim);font-weight:500;
+}
+.field input,.field select,.field textarea{
+  font-family:var(--mono);font-variant-numeric:tabular-nums;
+  font-size:14px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;
+  background:var(--panel-2);color:var(--ink);width:100%;
+}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--brass);}
+.field textarea{font-family:var(--sans);resize:vertical;}
+.hint{font-family:var(--mono);font-size:9px;color:var(--ink-dim);}
+.notizen{margin-top:12px;}
+.inspection{margin-top:14px;border-top:1px solid var(--line-soft);padding-top:12px;}
+.inspection-title{
+  font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--signal);margin-bottom:8px;
+}
+.check{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;margin-bottom:7px;color:var(--ink);}
+.check input{margin-top:1px;accent-color:var(--signal);}
+.check .num{
+  font-family:var(--mono);font-size:9.5px;color:var(--ink-dim);
+  min-width:14px;text-align:right;margin-top:2px;
+}
+.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+
+/* Foto der Gruppierung */
+.photo-field{margin-top:14px;display:flex;flex-direction:column;gap:6px;}
+.photo-field>label:first-child{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);font-weight:500;
+}
+.photo-add{width:100%;justify-content:center;border-style:dashed;cursor:pointer;}
+.photo-box{display:flex;flex-direction:column;gap:8px;}
+.photo-thumb{
+  width:100%;max-width:280px;border-radius:8px;border:1px solid var(--line);object-fit:cover;
+}
+.photo-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.photo-actions label{cursor:pointer;}
+.detail-photo{margin:10px 0;}
+.detail-photo img{
+  margin-top:5px;width:100%;max-width:300px;border-radius:8px;border:1px solid var(--line);cursor:pointer;display:block;
+}
+
+/* ---------- Sicherung ---------- */
+.backup{margin-top:26px;border-top:1px solid var(--line-soft);padding-top:12px;}
+.backup summary{
+  cursor:pointer;font-family:var(--mono);font-size:10px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-dim);
+}
+.backup p{color:var(--ink-dim);font-size:12px;line-height:1.5;}
+.backup textarea{
+  width:100%;height:90px;font-family:var(--mono);font-size:10px;margin-top:8px;padding:8px;
+  border:1px solid var(--line);border-radius:6px;background:var(--panel-2);color:var(--ink);
+}
+.backup-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}
+
+/* ---------- Desktop ---------- */
+@media(min-width:760px){
+  body{max-width:860px;margin:0 auto;padding:24px;}
+  .grid{grid-template-columns:repeat(4,1fr);}
+  .detailgrid{grid-template-columns:repeat(3,1fr);}
+  .charge-block{width:128px;}
+  .charge-gr{font-size:26px;}
+}
+
+/* ---------- Journal-Gesamtdruck ---------- */
+.print-only{display:none;}
+@media print{
+  body{background:#fff;color:#111;padding:0;}
+  body>header,.caliber-bar,.main,.backup{display:none !important;}
+  .print-only{display:block !important;}
+  .print-only h1{font-size:22px;text-transform:uppercase;letter-spacing:.08em;margin:0;border-bottom:2px solid #111;padding-bottom:6px;}
+  .print-only .psub{font-size:10px;color:#555;margin:3px 0 14px;font-family:var(--mono);}
+  .print-section{margin-bottom:18px;page-break-inside:avoid;}
+  .print-section h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #999;padding-bottom:3px;margin:0 0 6px;}
+  .print-section h3{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:#444;border-bottom:1px dotted #aaa;padding-bottom:2px;margin:10px 0 4px;}
+  .print-table{width:100%;border-collapse:collapse;font-size:8.5px;}
+  .print-table th,.print-table td{border:1px solid #bbb;padding:3.5px 5px;text-align:left;vertical-align:top;}
+  .print-table th{background:#eee;text-transform:uppercase;font-size:7.5px;letter-spacing:.04em;}
+  @page{size:A4 landscape;margin:12mm;}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="masthead">
+    <h1>Ladebuch</h1>
+    <span class="tag">Wiederlade-Journal</span>
+    <span class="spacer"></span>
+  </div>
+  <div class="scale-strip"></div>
+  <div class="tabs">
+    <button class="tab" id="tab-lade" onclick="setView('lade')">Ladebuch</button>
+    <button class="tab" id="tab-schiess" onclick="setView('schiess')">Schießbuch</button>
+    <button class="tab" id="tab-geschosse" onclick="setView('geschosse')">Geschosse</button>
+    <button class="tab" id="tab-waffen" onclick="setView('waffen')">Waffen</button>
+  </div>
+  <div class="head-actions">
+    <button class="btn btn-quiet btn-sm" id="printBtn" onclick="window.print()">Ladebuch drucken</button>
+  </div>
+</header>
+
+<div class="caliber-bar" id="caliberBar">
+  <p class="caliber-label">Kaliber</p>
+  <div class="caliber-scroll" id="caliberList"></div>
+  <div class="add-row" id="addRow" style="display:none;">
+    <input id="newCaliberInput" type="text" placeholder="z. B. .308 Winchester" />
+    <button class="btn btn-brass btn-sm" onclick="addCaliber()">Anlegen</button>
+    <button class="btn btn-quiet btn-sm" onclick="hideAddRow()">Abbrechen</button>
+  </div>
+</div>
+
+<main class="main">
+  <div id="mainContent"></div>
+</main>
+
+<details class="backup">
+  <summary>Sicherung · Export &amp; Import</summary>
+  <p>Deine Daten liegen nur lokal auf diesem Gerät. Zum Sichern oder Übertragen: Text unten kopieren bzw. hier einfügen.</p>
+  <textarea id="backupArea" readonly></textarea>
+  <div class="backup-actions">
+    <button class="btn btn-quiet btn-sm" onclick="exportData()">Exportieren</button>
+    <button class="btn btn-quiet btn-sm" onclick="document.getElementById('backupArea').readOnly=false;document.getElementById('backupArea').focus();">Zum Einfügen freigeben</button>
+    <button class="btn btn-brass btn-sm" onclick="importData()">Importieren</button>
+  </div>
+</details>
+
+<div id="printArea" class="print-only"></div>
+
+<script>
+const STORAGE_KEY = 'ladebuch-offline-data';
+const G_TO_GR = 15.432, GR_TO_G = 0.0648;
+const PRESSURE_SIGNS = [
+  "Verschluss lässt sich nicht oder nur schwer öffnen",
+  "Ringfuge zwischen Anzündhütchen und Hülse nicht mehr erkennbar",
+  "Schlagbolzeneinschlag ist aufgepilzt",
+  "Anzündhütchen nach hinten durchgeschlagen (Durchbläser)",
+  "Anzündglocke aufgeweitet, Hütchen sitzt lose",
+  "Bodenteil der Hülse bleibend aufgeweitet",
+  "Geprägte Beschriftung am Hülsenboden abgeplattet",
+];
+
+let state = load();
+let selectedId = state.length ? state[0].id : null;
+let formMode = null;
+let openEntryIds = new Set();
+let view = 'lade';                 // 'lade' | 'schiess' | 'waffen'
+let sessionForm = null;            // {mode, caliberId, session}
+let openSessionIds = new Set();
+
+const WEAPONS_KEY = 'ladebuch-weapons';
+let weapons = loadWeapons();
+let weaponForm = null;             // {mode, weapon}
+
+const BULLETS_KEY = 'ladebuch-bullets';
+function loadBullets(){
+  try{ const raw = localStorage.getItem(BULLETS_KEY); return raw ? JSON.parse(raw) : []; }
+  catch(e){ return []; }
+}
+function saveBullets(){ localStorage.setItem(BULLETS_KEY, JSON.stringify(bullets)); }
+let bullets = loadBullets();
+let bulletForm = null;             // {mode, bullet}
+let migration = null;              // {groups:[...]} während Zuordnung alter Freitext-Geschosse
+let geschossFilter = 'all';        // Ladebuch: aktiver Geschoss-Filter je Kaliber
+let closedBulletGroups = new Set();
+let geschossFilterSchiess = 'all'; // Schießbuch: aktiver Geschoss-Filter je Kaliber
+let closedBulletGroupsSchiess = new Set();
+
+const ANSCHLAG_OPTS = ['liegend aufgelegt','sitzend aufgelegt','Zielstock / Pirschstock','stehend angestrichen','stehend freihändig','Kanzel / Auflage'];
+
+function uid(){ return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const data = raw ? JSON.parse(raw) : [];
+    data.forEach(c=>{ if(c.entries) c.entries.sort(entrySortCompare); });
+    return data;
+  }
+  catch(e){ return []; }
+}
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function loadWeapons(){
+  try{ const raw = localStorage.getItem(WEAPONS_KEY); return raw ? JSON.parse(raw) : []; }
+  catch(e){ return []; }
+}
+function saveWeapons(){ localStorage.setItem(WEAPONS_KEY, JSON.stringify(weapons)); }
+
+function emptyWeapon(){
+  return { id:uid(), name:'', kaliber:'', lauflaenge:'', optik:'', drall:'', notizen:'' };
+}
+function startNewWeapon(){ weaponForm = {mode:'new', weapon:emptyWeapon()}; render(); }
+function startEditWeapon(w){ weaponForm = {mode:'edit', weapon:JSON.parse(JSON.stringify(w))}; render(); }
+function cancelWeaponForm(){ weaponForm = null; render(); }
+function weaponFieldUpdate(key,value){ weaponForm.weapon[key] = value; }
+function saveWeaponForm(){
+  const w = weaponForm.weapon;
+  if(!w.name.trim()){ alert('Bitte einen Namen für die Waffe angeben.'); return; }
+  const idx = weapons.findIndex(x=>x.id===w.id);
+  if(idx>=0) weapons[idx]=w; else weapons.push(w);
+  weapons.sort((a,b)=> a.name.localeCompare(b.name));
+  saveWeapons(); weaponForm = null; render();
+}
+function deleteWeapon(id){
+  if(!confirm('Diese Waffe löschen? Verknüpfungen in Sessions bleiben als Text erhalten.')) return;
+  weapons = weapons.filter(w=>w.id!==id);
+  saveWeapons(); render();
+}
+function weaponById(id){ return weapons.find(w=>w.id===id) || null; }
+
+/* ================= Geschoss-Stammliste ================= */
+function emptyBullet(){
+  return { id:uid(), hersteller:'', bezeichnung:'', gewichtG:'', gewichtGr:'', bc:'', durchmesser:'', notizen:'', anlagen:[] };
+}
+function bulletSortFn(a,b){ return ((a.hersteller||'')+' '+(a.bezeichnung||'')).localeCompare((b.hersteller||'')+' '+(b.bezeichnung||'')); }
+function bulletLabel(b){
+  if(!b) return '';
+  return ((b.hersteller?b.hersteller+' ':'')+(b.bezeichnung||'')+(b.gewichtGr?' ('+b.gewichtGr+' gr)':'')).trim();
+}
+/* Anzeigetext für eine Ladung: Stammdaten wenn verknüpft, sonst Legacy-Freitext, sonst „Ohne Zuordnung“ */
+function bulletLabelFor(e){
+  if(!e) return '–';
+  if(e.bulletId){
+    const b = bulletById(e.bulletId);
+    if(b) return bulletLabel(b);
+  }
+  const legacy = ((e.geschossHersteller?e.geschossHersteller+' ':'')+(e.geschossGewichtGr?e.geschossGewichtGr+' gr ':'')+(e.geschossTyp||'')).trim();
+  return legacy || 'Ohne Zuordnung';
+}
+function bulletGroupKeyFor(e){ return e.bulletId ? e.bulletId : (bulletLabelFor(e)==='Ohne Zuordnung' ? '__none__' : '__legacy__'+bulletLabelFor(e)); }
+
+function startNewBullet(){ bulletForm = {mode:'new', bullet:emptyBullet()}; render(); }
+function startEditBullet(b){ bulletForm = {mode:'edit', bullet:JSON.parse(JSON.stringify(b))}; render(); }
+function cancelBulletForm(){ bulletForm = null; render(); }
+function bulletFieldUpdate(key,value){
+  bulletForm.bullet[key] = value;
+  if(key==='gewichtG'){
+    bulletForm.bullet.gewichtGr = value===''||isNaN(value) ? '' : (parseFloat(value)*G_TO_GR).toFixed(1);
+    const el=document.getElementById('bf-gewichtGr'); if(el) el.value=bulletForm.bullet.gewichtGr;
+  }
+  if(key==='gewichtGr'){
+    bulletForm.bullet.gewichtG = value===''||isNaN(value) ? '' : (parseFloat(value)*GR_TO_G).toFixed(2);
+    const el=document.getElementById('bf-gewichtG'); if(el) el.value=bulletForm.bullet.gewichtG;
+  }
+}
+function addAnlage(){
+  if(!bulletForm.bullet.anlagen) bulletForm.bullet.anlagen=[];
+  bulletForm.bullet.anlagen.push({id:uid(), weaponId:'', cbtoAnlage:'', cbtoSetztiefe:'', notizen:''});
+  render();
+}
+function anlageUpdate(i,key,value){ bulletForm.bullet.anlagen[i][key]=value; }
+function anlageRemove(i){ bulletForm.bullet.anlagen.splice(i,1); render(); }
+function saveBulletForm(){
+  const b = bulletForm.bullet;
+  if(!b.bezeichnung.trim()){ alert('Bitte eine Bezeichnung für das Geschoss angeben.'); return; }
+  const idx = bullets.findIndex(x=>x.id===b.id);
+  if(idx>=0) bullets[idx]=b; else bullets.push(b);
+  bullets.sort(bulletSortFn);
+  saveBullets(); bulletForm = null; render();
+}
+function deleteBullet(id){
+  const used = state.reduce((n,c)=>n+c.entries.filter(e=>e.bulletId===id).length,0);
+  const msg = used>0
+    ? ('Dieses Geschoss ist mit '+used+' Ladung(en) verknüpft — die Zuordnung wird dort entfernt. Trotzdem löschen?')
+    : 'Dieses Geschoss löschen?';
+  if(!confirm(msg)) return;
+  bullets = bullets.filter(b=>b.id!==id);
+  state.forEach(c=>c.entries.forEach(e=>{ if(e.bulletId===id) e.bulletId=''; }));
+  saveBullets(); save(); render();
+}
+function bulletById(id){ return bullets.find(b=>b.id===id) || null; }
+function bulletUsage(id){
+  const ladungen = state.reduce((n,c)=>n+c.entries.filter(e=>e.bulletId===id).length,0);
+  const sessions = state.reduce((n,c)=>n+(c.sessions||[]).filter(s=>{
+    if(!s.ladungId) return false;
+    const e=c.entries.find(x=>x.id===s.ladungId);
+    return e && e.bulletId===id;
+  }).length,0);
+  return {ladungen, sessions};
+}
+
+/* Schnellanlage eines Geschosses direkt aus dem Ladungs-Formular heraus */
+function toggleBulletQuickAdd(){ formMode.showBulletQuickAdd = !formMode.showBulletQuickAdd; render(); }
+function quickAddBullet(){
+  const hersteller = (document.getElementById('qbHersteller')||{}).value?.trim() || '';
+  const bezeichnung = (document.getElementById('qbBezeichnung')||{}).value?.trim() || '';
+  const gewichtGr = (document.getElementById('qbGewichtGr')||{}).value?.trim() || '';
+  if(!bezeichnung){ alert('Bitte eine Bezeichnung für das neue Geschoss angeben.'); return; }
+  const b = emptyBullet();
+  b.hersteller = hersteller; b.bezeichnung = bezeichnung;
+  b.gewichtGr = gewichtGr; b.gewichtG = (gewichtGr && !isNaN(gewichtGr)) ? (parseFloat(gewichtGr)*GR_TO_G).toFixed(2) : '';
+  bullets.push(b); bullets.sort(bulletSortFn); saveBullets();
+  formMode.entry.bulletId = b.id;
+  formMode.showBulletQuickAdd = false;
+  render();
+}
+
+/* ---- Migration alter Freitext-Geschossdaten auf die Stammliste ---- */
+function computeMigrationGroups(){
+  const map = {};
+  state.forEach(c=>{
+    c.entries.forEach(e=>{
+      if(e.bulletId) return;
+      const h=(e.geschossHersteller||'').trim(), g=(e.geschossGewichtGr||'').toString().trim(), t=(e.geschossTyp||'').trim();
+      if(!h && !g && !t) return;
+      const key = h+'|'+g+'|'+t;
+      if(!map[key]) map[key] = {key, hersteller:h, gewichtGr:g, typ:t, count:0, entries:[]};
+      map[key].count++;
+      map[key].entries.push({caliberId:c.id, entryId:e.id});
+    });
+  });
+  return Object.values(map);
+}
+function pendingMigrationCount(){ return computeMigrationGroups().reduce((n,g)=>n+g.count,0); }
+function startMigration(){
+  migration = { groups: computeMigrationGroups().map(g=>Object.assign({choice:'new'}, g)) };
+  render();
+}
+function cancelMigration(){ migration = null; render(); }
+function migrationChoiceUpdate(idx,value){ migration.groups[idx].choice = value; }
+function migrationFieldUpdate(idx,key,value){ migration.groups[idx][key] = value; }
+function applyMigration(){
+  migration.groups.forEach(g=>{
+    let bulletId;
+    if(g.choice==='new'){
+      const b = emptyBullet();
+      b.hersteller = g.hersteller; b.bezeichnung = g.typ || g.hersteller || 'Geschoss';
+      b.gewichtGr = g.gewichtGr; b.gewichtG = (g.gewichtGr && !isNaN(g.gewichtGr)) ? (parseFloat(g.gewichtGr)*GR_TO_G).toFixed(2) : '';
+      bullets.push(b);
+      bulletId = b.id;
+    } else {
+      bulletId = g.choice;
+    }
+    g.entries.forEach(ref=>{
+      const c = state.find(x=>x.id===ref.caliberId);
+      const e = c && c.entries.find(x=>x.id===ref.entryId);
+      if(e) e.bulletId = bulletId;
+    });
+  });
+  bullets.sort(bulletSortFn);
+  saveBullets(); save();
+  migration = null; render();
+}
+
+/* Entries/Sessions nach Geschoss gruppieren (für Liste & Druck) */
+function groupEntriesByBullet(entries){
+  const map = {};
+  entries.forEach(e=>{
+    const key = bulletGroupKeyFor(e);
+    if(!map[key]) map[key] = {key, label:bulletLabelFor(e), entries:[]};
+    map[key].entries.push(e);
+  });
+  const groups = Object.values(map);
+  groups.sort((a,b)=>{
+    if(a.key==='__none__') return 1;
+    if(b.key==='__none__') return -1;
+    return a.label.localeCompare(b.label);
+  });
+  return groups;
+}
+function groupSessionsByBullet(c, sessions){
+  const map = {};
+  sessions.forEach(s=>{
+    const ladung = s.ladungId ? (c.entries||[]).find(e=>e.id===s.ladungId) : null;
+    const key = ladung ? bulletGroupKeyFor(ladung) : '__none__';
+    const label = ladung ? bulletLabelFor(ladung) : (s.fabrikMunition ? 'Fabrikmunition / ohne Ladung' : 'Ohne Ladungszuordnung');
+    if(!map[key]) map[key] = {key, label, sessions:[]};
+    map[key].sessions.push(s);
+  });
+  const groups = Object.values(map);
+  groups.sort((a,b)=>{
+    if(a.key==='__none__') return 1;
+    if(b.key==='__none__') return -1;
+    return a.label.localeCompare(b.label);
+  });
+  return groups;
+}
+
+function emptyEntry(){
+  return {
+    id: uid(), datum: new Date().toISOString().slice(0,10),
+    huelseHersteller:'', huelseMal:'', azhTyp:'',
+    pulverSorte:'', pulverG:'', pulverGr:'',
+    geschossHersteller:'', geschossGewichtGr:'', geschossTyp:'', bulletId:'',
+    oal:'', ogive:'', v0:'', gruppe:'', anzahl:'', crimp:'nein', notizen:'', pressureFlags:[], gruppeFoto:'',
+    jagdtauglich:false, standard:false, etikettGedruckt:false
+  };
+}
+/* Sortierwert einer Ladung nach Pulvergewicht (gr, ggf. aus g abgeleitet); leer/ungueltig ans Ende */
+function entryChargeVal(e){
+  const gr = parseFloat(e.pulverGr);
+  if(!isNaN(gr)) return gr;
+  const g = parseFloat(e.pulverG);
+  if(!isNaN(g)) return g*G_TO_GR;
+  return Infinity;
+}
+function entrySortCompare(a,b){
+  const d = entryChargeVal(a)-entryChargeVal(b);
+  if(d!==0) return d;
+  return a.datum < b.datum ? 1 : -1;
+}
+
+function showAddRow(){ document.getElementById('addRow').style.display='flex'; document.getElementById('newCaliberInput').focus(); }
+function hideAddRow(){ document.getElementById('addRow').style.display='none'; document.getElementById('newCaliberInput').value=''; }
+
+function addCaliber(){
+  const input = document.getElementById('newCaliberInput');
+  const name = input.value.trim();
+  if(!name) return;
+  const c = {id:uid(), name, entries:[]};
+  state.push(c); save();
+  selectedId = c.id;
+  hideAddRow();
+  render();
+}
+function deleteCaliber(id){
+  if(!confirm('Kaliber inkl. aller Ladungen löschen?')) return;
+  state = state.filter(c=>c.id!==id); save();
+  if(selectedId===id) selectedId = state[0]?.id || null;
+  render();
+}
+function selectCaliber(id){ selectedId=id; formMode=null; geschossFilter='all'; geschossFilterSchiess='all'; render(); }
+
+function startNewEntry(){ formMode = {mode:'new', caliberId: selectedId, entry: emptyEntry()}; render(); }
+function startEditEntry(entry){ formMode = {mode:'edit', caliberId: selectedId, entry: JSON.parse(JSON.stringify(entry))}; render(); }
+function startDuplicateEntry(entry){
+  const dup = JSON.parse(JSON.stringify(entry));
+  dup.id = uid();
+  dup.datum = new Date().toISOString().slice(0,10);
+  // Pulvergewicht bewusst leer, damit jede Ladung einzeln eingegeben wird
+  dup.pulverG = ''; dup.pulverGr = '';
+  // Ergebnisfelder der alten Ladung gehören nicht zur neuen
+  dup.v0 = ''; dup.gruppe = ''; dup.anzahl = ''; dup.notizen = ''; dup.pressureFlags = []; dup.gruppeFoto = '';
+  dup.jagdtauglich = false; dup.standard = false; dup.etikettGedruckt = false;
+  formMode = {mode:'new', caliberId: selectedId, entry: dup};
+  render();
+}
+function cancelForm(){ formMode = null; render(); }
+
+function saveEntryForm(){
+  const c = state.find(c=>c.id===formMode.caliberId);
+  const e = formMode.entry;
+  if(e.standard){
+    // Standardladung ist je Geschoss eindeutig (nicht je Kaliber)
+    const key = bulletGroupKeyFor(e);
+    c.entries.forEach(x=>{ if(x.id!==e.id && bulletGroupKeyFor(x)===key) x.standard=false; });
+  }
+  const idx = c.entries.findIndex(x=>x.id===e.id);
+  if(idx>=0) c.entries[idx]=e; else c.entries.push(e);
+  c.entries.sort(entrySortCompare);
+  save(); formMode = null; render();
+}
+function deleteEntry(caliberId, entryId){
+  if(!confirm('Diese Ladung löschen?')) return;
+  const c = state.find(c=>c.id===caliberId);
+  c.entries = c.entries.filter(e=>e.id!==entryId);
+  save(); render();
+}
+
+function fieldUpdate(key, value){
+  formMode.entry[key] = value;
+  if(key==='pulverG'){
+    formMode.entry.pulverGr = value===''||isNaN(value) ? '' : (parseFloat(value)*G_TO_GR).toFixed(1);
+    const el=document.getElementById('f-pulverGr'); if(el) el.value=formMode.entry.pulverGr;
+  }
+  if(key==='pulverGr'){
+    formMode.entry.pulverG = value===''||isNaN(value) ? '' : (parseFloat(value)*GR_TO_G).toFixed(2);
+    const el=document.getElementById('f-pulverG'); if(el) el.value=formMode.entry.pulverG;
+  }
+}
+function toggleEntryFlag(key, v){ formMode.entry[key] = v; }
+function togglePressureFlag(idx){
+  const flags = formMode.entry.pressureFlags;
+  const i = flags.indexOf(idx);
+  if(i>=0) flags.splice(i,1); else flags.push(idx);
+}
+
+/* Foto einlesen, herunterskalieren (max 1000px) und als JPEG komprimieren; cb(dataUrl) */
+function compressImage(file, cb){
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const img = new Image();
+    img.onload = function(){
+      const MAX = 1000;
+      let w = img.width, h = img.height;
+      if(w > h && w > MAX){ h = Math.round(h*MAX/w); w = MAX; }
+      else if(h >= w && h > MAX){ w = Math.round(w*MAX/h); h = MAX; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      let dataUrl;
+      try { dataUrl = canvas.toDataURL('image/jpeg', 0.7); }
+      catch(e){ alert('Foto konnte nicht verarbeitet werden.'); return; }
+      if(dataUrl.length > 900000){ try { dataUrl = canvas.toDataURL('image/jpeg', 0.5); } catch(e){} }
+      cb(dataUrl);
+    };
+    img.onerror = function(){ alert('Datei ist kein gültiges Bild.'); };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function handlePhoto(input){
+  const file = input.files && input.files[0]; if(!file) return;
+  compressImage(file, function(url){ formMode.entry.gruppeFoto = url; render(); });
+}
+function removePhoto(){ formMode.entry.gruppeFoto = ''; render(); }
+function handleSessionPhoto(input){
+  const file = input.files && input.files[0]; if(!file) return;
+  compressImage(file, function(url){ sessionForm.session.foto = url; render(); });
+}
+function removeSessionPhoto(){ sessionForm.session.foto = ''; render(); }
+
+/* ================= Schießbuch ================= */
+function setView(v){ view = v; formMode = null; sessionForm = null; render(); }
+
+function emptySession(){
+  return {
+    id: uid(), datum: new Date().toISOString().slice(0,10),
+    distanz:'', schuss:'', gruppeAussen:'', geschossKal:'', gruppe:'', kaltschuss:false,
+    anschlag:'liegend aufgelegt', witterung:'', temperatur:'',
+    waffeId:'', ladungId:'', fabrikMunition:'', foto:'', notizen:'', shots:[]
+  };
+}
+/* center-to-center in mm: Außenmaß minus Geschossdurchmesser; sonst Legacy-Feld gruppe */
+function ctcOf(s){
+  const a=parseFloat(s.gruppeAussen), k=parseFloat(s.geschossKal);
+  if(a>0){ const ctc = a - (k>0?k:0); return ctc>0?ctc:0; }
+  const g=parseFloat(s.gruppe);
+  return g>0?g:null;
+}
+function moaOf(ctcMm, distanzM){
+  const g=parseFloat(ctcMm), d=parseFloat(distanzM);
+  if(!g || !d) return null;
+  return g/(0.2908*d);   // 1 MOA = 2,908 cm / 100 m
+}
+function sessionMoa(s){ const ctc=ctcOf(s); return ctc!=null?moaOf(ctc,s.distanz):null; }
+/* V0-Statistik aus Einzelschüssen: Mittel, Standardabweichung (Stichprobe), Extreme Spread */
+function v0Stats(shots){
+  const vs=(shots||[]).map(x=>parseFloat(x.v0)).filter(v=>v>0);
+  if(vs.length===0) return null;
+  const mean=vs.reduce((a,b)=>a+b,0)/vs.length;
+  let sd=null;
+  if(vs.length>=2){
+    const varr=vs.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(vs.length-1);
+    sd=Math.sqrt(varr);
+  }
+  const es=Math.max.apply(null,vs)-Math.min.apply(null,vs);
+  return { n:vs.length, mean:mean, sd:sd, es:es };
+}
+function startNewSession(){ sessionForm = {mode:'new', caliberId:selectedId, session:emptySession()}; render(); }
+function startEditSession(s){ sessionForm = {mode:'edit', caliberId:selectedId, session:JSON.parse(JSON.stringify(s))}; render(); }
+function cancelSessionForm(){ sessionForm = null; render(); }
+function sessionFieldUpdate(key,value){ sessionForm.session[key] = value; }
+function sessionToggleKalt(v){ sessionForm.session.kaltschuss = v; }
+function shotAdd(){
+  if(!sessionForm.session.shots) sessionForm.session.shots=[];
+  sessionForm.session.shots.push({v0:'',seite:'',hoehe:''});
+  render();
+}
+function shotRemove(i){ sessionForm.session.shots.splice(i,1); render(); }
+function shotUpdate(i,key,value){ sessionForm.session.shots[i][key]=value; if(key!=='v0') return; /* v0 live nicht noetig */ }
+function saveSessionForm(){
+  const c = state.find(c=>c.id===sessionForm.caliberId);
+  if(!c.sessions) c.sessions=[];
+  const s = sessionForm.session;
+  const idx = c.sessions.findIndex(x=>x.id===s.id);
+  if(idx>=0) c.sessions[idx]=s; else c.sessions.push(s);
+  c.sessions.sort((a,b)=> a.datum < b.datum ? 1 : -1);
+  save(); sessionForm = null; render();
+}
+function deleteSession(cid, sid){
+  if(!confirm('Diesen Schieß-Eintrag löschen?')) return;
+  const c = state.find(c=>c.id===cid);
+  c.sessions = (c.sessions||[]).filter(s=>s.id!==sid);
+  save(); render();
+}
+function toggleSession(id){
+  if(openSessionIds.has(id)) openSessionIds.delete(id); else openSessionIds.add(id);
+  render();
+}
+
+
+function esc(s){ return (s+'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function crimpLabel(c){ return c==='nein'?'ohne':c==='taper'?'Tapercrimp':'Rollcrimp'; }
+
+/* ================= PDF-Erzeugung (ohne externe Bibliothek) ================= */
+function escapePdfText(str){ return String(str).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+function slugify(str){ return String(str).replace(/[^\w.\- ]/g,'').replace(/\s+/g,'_'); }
+function wrapText(str,maxChars){
+  const words=String(str).split(/\s+/); const lines=[]; let cur='';
+  words.forEach(w=>{ if((cur+' '+w).trim().length>maxChars){ lines.push(cur.trim()); cur=w; } else { cur=(cur+' '+w).trim(); } });
+  if(cur) lines.push(cur); return lines;
+}
+function assemblePdf(content, mediaBox, image){
+  // image (optional): { data: <jpeg-binaerstring>, w, h }  -> als /Im0 XObject
+  const hasImg = !!image;
+  const xobjRes = hasImg ? ' /XObject << /Im0 8 0 R >>' : '';
+  const objects=[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >>'+xobjRes+' >> /MediaBox [0 0 '+mediaBox+'] /Contents 4 0 R >>',
+    '<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
+  ];
+  if(hasImg){
+    objects.push(
+      '<< /Type /XObject /Subtype /Image /Width '+image.w+' /Height '+image.h+
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.data.length+' >>\nstream\n'+image.data+'\nendstream'
+    );
+  }
+  let pdf='%PDF-1.4\n'; const offsets=[0];
+  objects.forEach((obj,idx)=>{ offsets.push(pdf.length); pdf+=(idx+1)+' 0 obj\n'+obj+'\nendobj\n'; });
+  const xref=pdf.length;
+  pdf+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';
+  for(let i=1;i<=objects.length;i++){ pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n'; }
+  pdf+='trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  return pdf;
+}
+/* JPEG-Data-URL -> { data:<binaerstring>, w, h }  (Groesse aus JPEG-Header gelesen) */
+function decodeJpegForPdf(dataUrl){
+  try{
+    const b64 = dataUrl.split(',')[1];
+    const bin = atob(b64);
+    // Bilddimensionen aus JPEG-SOF-Marker lesen
+    let w=0,h=0,i=2;
+    while(i < bin.length){
+      if(bin.charCodeAt(i)!==0xFF){ i++; continue; }
+      const marker = bin.charCodeAt(i+1);
+      // SOF0..SOF15 (ausser DHT=C4, DNL=C8, DAC=CC) enthalten die Groesse
+      if(marker>=0xC0 && marker<=0xCF && marker!==0xC4 && marker!==0xC8 && marker!==0xCC){
+        h = (bin.charCodeAt(i+5)<<8) | bin.charCodeAt(i+6);
+        w = (bin.charCodeAt(i+7)<<8) | bin.charCodeAt(i+8);
+        break;
+      }
+      const len = (bin.charCodeAt(i+2)<<8) | bin.charCodeAt(i+3);
+      i += 2 + len;
+    }
+    if(!w || !h) return null;
+    return { data: bin, w: w, h: h };
+  }catch(e){ return null; }
+}
+/* Text an absoluter Position (F1=Helvetica-Bold, F2=Helvetica, F3=Courier) */
+function tAt(x,y,font,size,str){
+  return 'BT /'+font+' '+size+' Tf 1 0 0 1 '+x+' '+y+' Tm ('+escapePdfText(str)+') Tj ET\n';
+}
+function lineAt(x1,y1,x2,y2,w){
+  return (w||0.5)+' w '+x1+' '+y1+' m '+x2+' '+y2+' l S\n';
+}
+function pdfBlobUrl(pdf){
+  const bytes=new Uint8Array(pdf.length);
+  for(let i=0;i<pdf.length;i++){ const c=pdf.charCodeAt(i); bytes[i]=c<=255?c:63; }
+  const blob=new Blob([bytes],{type:'application/pdf'});
+  return URL.createObjectURL(blob);
+}
+function openPdf(kind,cid,eid){
+  const c=state.find(x=>x.id===cid); if(!c) return;
+  const e=c.entries.find(x=>x.id===eid); if(!e) return;
+  const pdf = kind==='label' ? buildLabelSheetPdf(c.name,e) : buildEntryPdfString(c.name,e);
+  const url=pdfBlobUrl(pdf);
+  const win=window.open(url,'_blank');
+  if(!win){ window.location.href=url; }
+  setTimeout(()=>URL.revokeObjectURL(url),20000);
+  if(kind==='label' && !e.etikettGedruckt){
+    e.etikettGedruckt = true; save(); render();
+  }
+}
+function toggleEtikettGedruckt(caliberId, entryId){
+  const c = state.find(x=>x.id===caliberId);
+  const e = c && c.entries.find(x=>x.id===entryId);
+  if(!e) return;
+  e.etikettGedruckt = !e.etikettGedruckt;
+  save(); render();
+}
+function labelMissing(e){
+  return parseFloat(e.anzahl)>0 && !e.etikettGedruckt;
+}
+
+/* ---------- Ladeprotokoll: A4, zweispaltig ---------- */
+function buildEntryPdfString(caliberName,e){
+  const L=50, R=310, TOP=790;      // linke/rechte Spalte
+  let c='';
+
+  // Kopf
+  c+=tAt(L,TOP,'F1',20,'LADEBUCH');
+  c+=tAt(L,TOP-16,'F3',9,'Ladeprotokoll  ·  '+e.datum);
+  c+=tAt(545,TOP,'F1',14,'');
+  c+=lineAt(L,TOP-26,545,TOP-26,1.2);
+
+  // Kaliber prominent
+  c+=tAt(L,TOP-52,'F1',16,caliberName||'-');
+  if(e.standard) c+=tAt(400,TOP-52,'F1',11,'★ STANDARDLADUNG');
+  else if(e.jagdtauglich) c+=tAt(400,TOP-52,'F1',10,'JAGDLICH GEEIGNET');
+  c+=lineAt(L,TOP-62,545,TOP-62,0.5);
+
+  // Hilfsfunktion: Label über Wert
+  let yL=TOP-92, yR=TOP-92;
+  function pairL(label,value){
+    c+=tAt(L,yL,'F3',7.5,label.toUpperCase());
+    c+=tAt(L,yL-13,'F2',11,value||'-');
+    yL-=34;
+  }
+  function pairR(label,value){
+    c+=tAt(R,yR,'F3',7.5,label.toUpperCase());
+    c+=tAt(R,yR-13,'F2',11,value||'-');
+    yR-=34;
+  }
+
+  // Spaltenüberschriften
+  c+=tAt(L,TOP-76,'F1',9,'KOMPONENTEN');
+  c+=tAt(R,TOP-76,'F1',9,'MESSWERTE & ERGEBNIS');
+
+  // Linke Spalte: Komponenten
+  pairL('Hülse',(e.huelseHersteller||'-')+(e.huelseMal!==''?'  ·  '+e.huelseMal+'. Wiederladung':''));
+  pairL('Anzündhütchen',e.azhTyp);
+  pairL('Pulversorte',e.pulverSorte);
+  pairL('Ladung',(e.pulverGr||'-')+' gr   =   '+(e.pulverG||'-')+' g');
+  pairL('Geschoss',bulletLabelFor(e));
+  pairL('Crimp',crimpLabel(e.crimp));
+
+  // Rechte Spalte: Maße & Ergebnis
+  pairR('Gesamtlänge L6',e.oal?e.oal+' mm':'-');
+  pairR('Länge bis Ogive (CBTO)',e.ogive?e.ogive+' mm':'-');
+  pairR('V0',e.v0?e.v0+' m/s':'-');
+  pairR('Gruppierung',e.gruppe?e.gruppe+' mm':'-');
+  pairR('Produzierte Patronen',e.anzahl?e.anzahl+' Stk':'-');
+  pairR('Geladen am',e.datum);
+
+  // Trennlinie zwischen Spalten
+  c+=lineAt(R-20,TOP-70,R-20,Math.min(yL,yR)+20,0.5);
+
+  // Notizen (volle Breite)
+  let y=Math.min(yL,yR)-6;
+  c+=lineAt(L,y+14,545,y+14,0.5);
+  c+=tAt(L,y,'F1',9,'NOTIZEN');
+  y-=16;
+  const notes=e.notizen?wrapText(e.notizen,92):['-'];
+  notes.slice(0,6).forEach(l=>{ c+=tAt(L,y,'F2',10,l); y-=14; });
+
+  // Inspektion mit Kaestchen
+  y-=10;
+  c+=lineAt(L,y+8,545,y+8,0.5);
+  y-=8;
+  c+=tAt(L,y,'F1',9,'HÜLSENBODEN-INSPEKTION NACH DEM SCHUSS');
+  const inspTopY = y;
+  y-=18;
+  PRESSURE_SIGNS.forEach((txt,i)=>{
+    const checked=(e.pressureFlags||[]).includes(i);
+    // Kaestchen
+    c+='0.7 w '+L+' '+(y-8)+' 9 9 re S\n';
+    if(checked){
+      c+=lineAt(L+1.5,y-3.5,L+4,y-7,1.1);
+      c+=lineAt(L+4,y-7,L+8,y+0.5,1.1);
+    }
+    c+=tAt(L+16,y-7,'F2',9.5,(i+1)+'. '+txt);
+    y-=17;
+  });
+
+  // Foto der Gruppierung (falls vorhanden): rechts neben der Inspektionsliste
+  let img = null;
+  if(e.gruppeFoto){
+    img = decodeJpegForPdf(e.gruppeFoto);
+    if(img){
+      const boxX = 330, boxTop = inspTopY - 4;
+      const maxW = 215, maxH = Math.max(90, boxTop - 70);
+      let dw = maxW, dh = dw * img.h / img.w;
+      if(dh > maxH){ dh = maxH; dw = dh * img.w / img.h; }
+      const drawY = boxTop - dh;
+      c+=tAt(boxX,boxTop+6,'F1',9,'GRUPPIERUNG');
+      c+='q '+dw.toFixed(2)+' 0 0 '+dh.toFixed(2)+' '+boxX+' '+drawY.toFixed(2)+' cm /Im0 Do Q\n';
+      c+='0.5 w '+boxX+' '+drawY.toFixed(2)+' '+dw.toFixed(2)+' '+dh.toFixed(2)+' re S\n';
+    }
+  }
+
+  // Fusszeile
+  c+=lineAt(L,52,545,52,0.5);
+  c+=tAt(L,40,'F3',7.5,'Ladebuch  ·  '+slugify(caliberName)+'  ·  '+e.datum);
+
+  return assemblePdf(c,'595 842', img);
+}
+
+/* ---------- Schießprotokoll: A4, mit optionalem Trefferbild und Ladungsbezug ---------- */
+/* Streubild als PDF-Vektorgrafik: Ursprung unten links (ox,oy), quadratisch size */
+function scatterPdfAt(shots, ox, oy, size){
+  const pts=(shots||[]).map(x=>({x:parseFloat(x.seite),y:parseFloat(x.hoehe)})).filter(p=>!isNaN(p.x)&&!isNaN(p.y));
+  if(pts.length<2) return {content:'', drawn:false};
+  const cx=ox+size/2, cy=oy+size/2, pad=14;
+  let m=1; pts.forEach(p=>{ m=Math.max(m,Math.abs(p.x),Math.abs(p.y)); }); m*=1.15;
+  const sc=v=>(v/m)*(size/2-pad);
+  let c='';
+  // Rahmen
+  c+='0.5 w '+ox+' '+oy+' '+size+' '+size+' re S\n';
+  // Achsenkreuz (hellgrau)
+  c+='q 0.75 0.75 0.75 RG 0.5 w '+cx+' '+(oy+6)+' m '+cx+' '+(oy+size-6)+' l S '+(ox+6)+' '+cy+' m '+(ox+size-6)+' '+cy+' l S Q\n';
+  // Punkte als gefüllte Kreise (über 4 Bézier-Kurven) + Nummer
+  pts.forEach((p,i)=>{
+    const px=cx+sc(p.x), py=cy+sc(p.y), r=3;
+    const k=0.5523*r;
+    c+='q 0 0 0 rg\n';
+    c+=(px+r).toFixed(2)+' '+py.toFixed(2)+' m ';
+    c+=(px+r).toFixed(2)+' '+(py+k).toFixed(2)+' '+(px+k).toFixed(2)+' '+(py+r).toFixed(2)+' '+px.toFixed(2)+' '+(py+r).toFixed(2)+' c ';
+    c+=(px-k).toFixed(2)+' '+(py+r).toFixed(2)+' '+(px-r).toFixed(2)+' '+(py+k).toFixed(2)+' '+(px-r).toFixed(2)+' '+py.toFixed(2)+' c ';
+    c+=(px-r).toFixed(2)+' '+(py-k).toFixed(2)+' '+(px-k).toFixed(2)+' '+(py-r).toFixed(2)+' '+px.toFixed(2)+' '+(py-r).toFixed(2)+' c ';
+    c+=(px+k).toFixed(2)+' '+(py-r).toFixed(2)+' '+(px+r).toFixed(2)+' '+(py-k).toFixed(2)+' '+(px+r).toFixed(2)+' '+py.toFixed(2)+' c f Q\n';
+    c+=tAt(px+5, py-2, 'F2', 7, String(i+1));
+  });
+  return {content:c, drawn:true};
+}
+
+function buildSessionPdfString(caliberName, s, ladung, waffe){
+  const L=50, TOP=790;
+  const RIGHT_X=320;                 // rechte Spalte (Grafik) beginnt hier
+  const LEFT_CHARS=44;               // Textumbruch links, damit nichts unter die Grafik ragt
+  let c='';
+  c+=tAt(L,TOP,'F1',20,'SCHIESSBUCH');
+  c+=tAt(L,TOP-16,'F3',9,'Schießprotokoll  ·  '+s.datum);
+  c+=lineAt(L,TOP-26,545,TOP-26,1.2);
+  c+=tAt(L,TOP-52,'F1',16,caliberName||'-');
+  c+=lineAt(L,TOP-62,545,TOP-62,0.5);
+
+  const ctc = ctcOf(s);
+  const moa = ctc!=null ? moaOf(ctc, s.distanz) : null;
+  const vst = v0Stats(s.shots);
+  let y=TOP-88;
+  function pair(label,value){
+    c+=tAt(L,y,'F3',7.5,label.toUpperCase());
+    y-=13;
+    const lines=wrapText(value||'-', LEFT_CHARS);
+    lines.forEach(ln=>{ c+=tAt(L,y,'F2',11,ln); y-=14; });
+    y-=6;
+  }
+  c+=tAt(L,TOP-76,'F1',9,'SESSION');
+  if(waffe){
+    pair('Waffe', waffe.name + (waffe.kaliber?'  ·  '+waffe.kaliber:'') + (waffe.optik?'  ·  '+waffe.optik:''));
+  }
+  pair('Distanz', s.distanz?s.distanz+' m':'-');
+  pair('Schusszahl', s.schuss||'-');
+  const messHint = (parseFloat(s.gruppeAussen)>0) ? ('   [Außen '+s.gruppeAussen+' - Ø '+(s.geschossKal||0)+']') : '';
+  pair('Gruppierung (ctc)', (ctc!=null?ctc.toFixed(1)+' mm':'-') + (moa?('   ('+moa.toFixed(2)+' MOA)'):'') + messHint);
+  pair('Temperatur', (s.temperatur!==''&&s.temperatur!=null)?s.temperatur+' °C':'-');
+  pair('Kaltschuss / kalter Lauf', s.kaltschuss?'ja':'nein');
+  pair('Anschlag', s.anschlag);
+  pair('Witterung / Wind', s.witterung);
+  if(vst){
+    pair('V0-Auswertung',
+      'Mittel '+vst.mean.toFixed(0)+' m/s'+
+      (vst.sd!=null?'   ·   SD '+vst.sd.toFixed(1)+' m/s':'')+
+      '   ·   ES '+vst.es.toFixed(0)+' m/s   ('+vst.n+' Schuss)');
+  }
+  if(ladung){
+    pair('Verwendete Ladung',
+      (ladung.pulverSorte||'-')+'  '+(ladung.pulverGr||'-')+' gr  ·  '+
+      bulletLabelFor(ladung)+
+      '  ·  '+ladung.datum);
+  } else if(s.fabrikMunition){
+    pair('Fabrikmunition', s.fabrikMunition);
+  }
+
+  // ----- Rechte Spalte: Grafik (Foto oben, Streubild darunter) -----
+  const scPts=(s.shots||[]).filter(x=>x.seite!==''&&x.seite!=null&&x.hoehe!==''&&x.hoehe!=null);
+  const hasScatter = scPts.length>=2;
+  let img=null;
+  let rightY=TOP-84;                 // oberste Kante der rechten Spalte
+  if(s.foto){
+    img=decodeJpegForPdf(s.foto);
+    if(img){
+      // Foto kleiner halten, wenn darunter noch das Streubild kommt
+      const maxW=225, maxH=hasScatter?170:230;
+      let dw=maxW, dh=dw*img.h/img.w;
+      if(dh>maxH){ dh=maxH; dw=dh*img.w/img.h; }
+      const drawY=rightY-dh;
+      c+=tAt(RIGHT_X,rightY+6,'F1',9,'TREFFERBILD');
+      c+='q '+dw.toFixed(2)+' 0 0 '+dh.toFixed(2)+' '+RIGHT_X+' '+drawY.toFixed(2)+' cm /Im0 Do Q\n';
+      c+='0.5 w '+RIGHT_X+' '+drawY.toFixed(2)+' '+dw.toFixed(2)+' '+dh.toFixed(2)+' re S\n';
+      rightY = drawY - 26;
+    }
+  }
+  // Streubild: immer zeichnen, wenn genug Positionsdaten vorliegen.
+  // Falls es zu tief käme, wird die Größe reduziert und die Position auf eine gültige Höhe angehoben.
+  if(hasScatter){
+    const MIN_Y = 70;                 // unterste erlaubte Kante
+    let size = img ? 150 : 175;       // mit Foto etwas kleiner
+    let scY = rightY - size;
+    if(scY < MIN_Y){                  // nicht weglassen, sondern anpassen
+      const avail = rightY - MIN_Y;
+      size = Math.max(120, avail);    // Mindestgröße 120 pt
+      scY = rightY - size;
+      if(scY < MIN_Y) scY = MIN_Y;    // notfalls fix auf Mindesthöhe
+    }
+    c+=tAt(RIGHT_X,rightY+6,'F1',9,'TREFFERLAGE (SEITE/HÖHE, CM)');
+    const sc=scatterPdfAt(s.shots, RIGHT_X, scY, size);
+    c+=sc.content;
+    rightY = scY - 20;
+  }
+
+  // ----- Einzelschüsse (linke Spalte, unter dem Text) -----
+  const shots=(s.shots||[]).filter(x=>x.v0||x.seite||x.hoehe);
+  if(shots.length){
+    y-=6;
+    c+=lineAt(L,y+14,RIGHT_X-15,y+14,0.5);
+    c+=tAt(L,y,'F1',9,'EINZELSCHÜSSE'); y-=16;
+    c+=tAt(L,y,'F3',8,'#     V0 (m/s)     Seite (cm)     Höhe (cm)'); y-=14;
+    shots.slice(0,15).forEach((sh,i)=>{
+      c+=tAt(L,y,'F2',9,(i+1)+'.     '+(sh.v0||'-')+'          '+(sh.seite||'-')+'             '+(sh.hoehe||'-'));
+      y-=13;
+    });
+  }
+
+  // ----- Notizen (volle Breite, unterhalb von Text und Grafik) -----
+  y = Math.min(y, rightY) - 6;
+  c+=lineAt(L,y+14,545,y+14,0.5);
+  c+=tAt(L,y,'F1',9,'NOTIZEN'); y-=16;
+  const notes=s.notizen?wrapText(s.notizen,92):['-'];
+  notes.slice(0,6).forEach(l=>{ c+=tAt(L,y,'F2',10,l); y-=14; });
+
+  c+=lineAt(L,52,545,52,0.5);
+  c+=tAt(L,40,'F3',7.5,'Schießbuch  ·  '+slugify(caliberName)+'  ·  '+s.datum);
+  return assemblePdf(c,'595 842', img);
+}
+function openSessionPdf(cid,sid){
+  const c=state.find(x=>x.id===cid); if(!c) return;
+  const s=(c.sessions||[]).find(x=>x.id===sid); if(!s) return;
+  const ladung = s.ladungId ? (c.entries||[]).find(e=>e.id===s.ladungId) : null;
+  const waffe = s.waffeId ? weaponById(s.waffeId) : null;
+  const url=pdfBlobUrl(buildSessionPdfString(c.name,s,ladung,waffe));
+  const win=window.open(url,'_blank');
+  if(!win){ window.location.href=url; }
+  setTimeout(()=>URL.revokeObjectURL(url),20000);
+}
+
+/* ---------- Aufkleber-Bogen: A4 mit 8 Etiketten (90 x 50 mm) in echter Groesse ---------- */
+function labelContentAt(tx,ty,caliberName,e){
+  // zeichnet EIN Etikett (255 x 142 pt) mit Ursprung unten links bei (tx,ty)
+  const W=255,H=142;
+  let c='q 1 0 0 1 '+tx+' '+ty+' cm\n';
+  // Rahmen = Schnittkante
+  c+='0.6 w 0 0 '+W+' '+H+' re S\n';
+  const geschoss=bulletLabelFor(e);
+  c+=tAt(14,H-26,'F1',15,caliberName||'-');
+  c+=tAt(14,H-40,'F2',8.5,(e.pulverSorte||'-'));
+  c+=tAt(14,H-58,'F1',13,(e.pulverGr||'-')+' gr  /  '+(e.pulverG||'-')+' g');
+  c+=tAt(14,H-72,'F2',8.5,geschoss||'-');
+  c+=tAt(14,H-86,'F2',7.5,'Hülse: '+(e.huelseHersteller||'-')+(e.huelseMal!==''?' ('+e.huelseMal+'x)':'')+'   AZH: '+(e.azhTyp||'-'));
+  c+=tAt(14,H-98,'F2',7.5,'L6: '+(e.oal?e.oal+' mm':'-')+(e.ogive?'   Ogive: '+e.ogive+' mm':''));
+  if(e.v0) c+=tAt(14,H-110,'F2',7.5,'V0: '+e.v0+' m/s');
+  const flagTxt=[e.anzahl?e.anzahl+' Stk':'', e.standard?'★ Standard':'', e.jagdtauglich?'Jagd':''].filter(Boolean).join('   ');
+  if(flagTxt) c+=tAt(14,H-122,'F1',7.5,flagTxt);
+  c+=tAt(14,12,'F3',6.5,'geladen: '+e.datum);
+  c+='Q\n';
+  return c;
+}
+function buildLabelSheetPdf(caliberName,e){
+  // A4 hoch: 595 x 842. 2 Spalten x 4 Reihen Etiketten je 255 x 142.
+  const W=255,H=142,COLS=2,ROWS=4;
+  const GX=25, GY=20;                        // Abstaende
+  const totalW=COLS*W+(COLS-1)*GX;           // 535
+  const totalH=ROWS*H+(ROWS-1)*GY;           // 628
+  const MX=(595-totalW)/2;                   // 30
+  const MTOP=60;                             // Platz fuer Kopfzeile
+  const MY=842-MTOP-totalH;                  // unterer Rand
+  let c='';
+  c+=tAt(MX,842-34,'F1',11,'AUFKLEBER-BOGEN  ·  '+(caliberName||'-'));
+  c+=tAt(MX,842-48,'F3',7.5,'8 Etiketten je 90 x 50 mm  ·  bei 100% / tatsächlicher Größe drucken  ·  Rahmen = Schnittkante');
+  for(let r=0;r<ROWS;r++){
+    for(let col=0;col<COLS;col++){
+      const tx=MX+col*(W+GX);
+      const ty=MY+(ROWS-1-r)*(H+GY);
+      c+=labelContentAt(tx,ty,caliberName,e);
+    }
+  }
+  return assemblePdf(c,'595 842');
+}
+
+/* ================= Journal-Gesamtdruck (window.print) ================= */
+function buildPrintArea(){
+  if(view==='schiess'){ buildPrintAreaSchiess(); return; }
+  buildPrintAreaLade();
+}
+function buildPrintAreaLade(){
+  const today = new Date().toLocaleDateString('de-DE');
+  let html = '<h1>Ladebuch</h1><p class="psub">Wiederlade-Journal · exportiert am '+today+'</p>';
+  if(state.length===0) html += '<p>Keine Kaliber angelegt.</p>';
+  state.forEach(c=>{
+    html += '<section class="print-section"><h2>'+esc(c.name)+'</h2>';
+    if(c.entries.length===0){ html += '<p>Keine Ladungen erfasst.</p>'; }
+    else {
+      const groups = groupEntriesByBullet(c.entries);
+      groups.forEach(g=>{
+        if(groups.length>1) html += '<h3>'+esc(g.label)+'</h3>';
+        html += '<table class="print-table"><thead><tr><th>Datum</th><th>Hülse</th><th>AZH</th><th>Pulver</th><th>g / gr</th>'+(groups.length>1?'':'<th>Geschoss</th>')+'<th>L6</th><th>Ogive</th><th>V0</th><th>Gruppe</th><th>Stk</th><th>Crimp</th><th>Druckanz.</th><th>Status</th><th>Notizen</th></tr></thead><tbody>';
+        g.entries.forEach(e=>{
+          const status=[e.standard?'★ Standard':'', e.jagdtauglich?'Jagd':''].filter(Boolean).join(', ')||'–';
+          html += '<tr><td>'+e.datum+'</td><td>'+(esc(e.huelseHersteller)||'–')+(e.huelseMal!==''?' ('+e.huelseMal+'.)':'')+'</td><td>'+(esc(e.azhTyp)||'–')+'</td><td>'+(esc(e.pulverSorte)||'–')+'</td><td>'+(e.pulverG||'–')+' / '+(e.pulverGr||'–')+'</td>'+(groups.length>1?'':'<td>'+esc(bulletLabelFor(e))+'</td>')+'<td>'+(e.oal||'–')+'</td><td>'+(e.ogive||'–')+'</td><td>'+(e.v0||'–')+'</td><td>'+(e.gruppe||'–')+'</td><td>'+(e.anzahl||'–')+'</td><td>'+crimpLabel(e.crimp)+'</td><td>'+((e.pressureFlags&&e.pressureFlags.length)?e.pressureFlags.map(i=>'#'+(i+1)).join(', '):'–')+'</td><td>'+status+'</td><td>'+(esc(e.notizen)||'')+'</td></tr>';
+        });
+        html += '</tbody></table>';
+      });
+    }
+    html += '</section>';
+  });
+  document.getElementById('printArea').innerHTML = html;
+}
+function buildPrintAreaSchiess(){
+  const today = new Date().toLocaleDateString('de-DE');
+  let html = '<h1>Schießbuch</h1><p class="psub">Schieß-Journal · exportiert am '+today+'</p>';
+  const withSessions = state.filter(c=>(c.sessions||[]).length>0);
+  if(withSessions.length===0) html += '<p>Keine Schieß-Sessions erfasst.</p>';
+  withSessions.forEach(c=>{
+    html += '<section class="print-section"><h2>'+esc(c.name)+'</h2>';
+    const groups = groupSessionsByBullet(c, c.sessions||[]);
+    groups.forEach(g=>{
+      if(groups.length>1) html += '<h3>'+esc(g.label)+'</h3>';
+      html += '<table class="print-table"><thead><tr><th>Datum</th><th>Waffe</th><th>Distanz</th><th>Schuss</th><th>Gruppe ctc</th><th>MOA</th><th>Kalt</th><th>Anschlag</th><th>Temp</th><th>Witterung</th><th>V0 (M/SD/ES)</th>'+(groups.length>1?'':'<th>Munition</th>')+'<th>Notizen</th></tr></thead><tbody>';
+      g.sessions.forEach(s=>{
+        const ctc=ctcOf(s), moa=ctc!=null?moaOf(ctc,s.distanz):null;
+        const waffe=s.waffeId?weaponById(s.waffeId):null;
+        const ladung=s.ladungId?(c.entries||[]).find(e=>e.id===s.ladungId):null;
+        const vst=v0Stats(s.shots);
+        const muni = ladung ? ((ladung.pulverSorte||'')+' '+(ladung.pulverGr||'')+'gr').trim()
+                            : (s.fabrikMunition?esc(s.fabrikMunition):'–');
+        const v0txt = vst ? (vst.mean.toFixed(0)+' / '+(vst.sd!=null?vst.sd.toFixed(1):'–')+' / '+vst.es.toFixed(0)) : '–';
+        html += '<tr><td>'+s.datum+'</td><td>'+(waffe?esc(waffe.name):'–')+'</td><td>'+(s.distanz?s.distanz+' m':'–')+'</td><td>'+(s.schuss||'–')+'</td><td>'+(ctc!=null?ctc.toFixed(1)+' mm':'–')+'</td><td>'+(moa!=null?moa.toFixed(2):'–')+'</td><td>'+(s.kaltschuss?'ja':'–')+'</td><td>'+(esc(s.anschlag)||'–')+'</td><td>'+((s.temperatur!==''&&s.temperatur!=null)?s.temperatur+'°C':'–')+'</td><td>'+(esc(s.witterung)||'–')+'</td><td>'+v0txt+'</td>'+(groups.length>1?'':'<td>'+muni+'</td>')+'<td>'+(esc(s.notizen)||'')+'</td></tr>';
+      });
+      html += '</tbody></table>';
+    });
+  html += '</section>';
+  });
+  document.getElementById('printArea').innerHTML = html;
+}
+window.addEventListener('beforeprint', buildPrintArea);
+
+/* ================= Rendering ================= */
+function renderCaliberList(){
+  const el = document.getElementById('caliberList');
+  let html = state.map(c=>`
+    <div class="chip ${c.id===selectedId?'active':''}">
+      <button class="chip-btn" onclick="selectCaliber('${c.id}')">${esc(c.name)}</button>
+      <span class="chip-count">${c.entries.length}</span>
+      <button class="chip-del" onclick="deleteCaliber('${c.id}')">✕</button>
+    </div>`).join('');
+  html += '<button class="chip-add" onclick="showAddRow()">+ Kaliber</button>';
+  el.innerHTML = html;
+}
+
+function renderForm(){
+  const e = formMode.entry;
+  return `
+  <div class="card form">
+    <p class="form-title">${formMode.mode==='new'?'Neue Ladung':'Ladung bearbeiten'}</p>
+    <div class="grid">
+      <div class="field"><label>Datum</label><input type="date" value="${e.datum}" oninput="fieldUpdate('datum',this.value)"></div>
+      <div class="field"><label>Hülse · Hersteller</label><input type="text" placeholder="Lapua" value="${esc(e.huelseHersteller)}" oninput="fieldUpdate('huelseHersteller',this.value)"></div>
+      <div class="field"><label>x-te Wiederladung</label><input type="number" min="0" value="${e.huelseMal}" oninput="fieldUpdate('huelseMal',this.value)"></div>
+      <div class="field"><label>Anzündhütchen</label><input type="text" placeholder="CCI BR-2" value="${esc(e.azhTyp)}" oninput="fieldUpdate('azhTyp',this.value)"></div>
+
+      <div class="field"><label>Pulversorte</label><input type="text" placeholder="Vihtavuori N160" value="${esc(e.pulverSorte)}" oninput="fieldUpdate('pulverSorte',this.value)"></div>
+      <div class="field"><label>Pulver (g)</label><input id="f-pulverG" type="number" step="0.01" value="${e.pulverG}" oninput="fieldUpdate('pulverG',this.value)"><span class="hint">1/100 g</span></div>
+      <div class="field"><label>Pulver (gr)</label><input id="f-pulverGr" type="number" step="0.1" value="${e.pulverGr}" oninput="fieldUpdate('pulverGr',this.value)"><span class="hint">1 g = 15,432 gr</span></div>
+      <div class="field"><label>Crimp</label>
+        <select onchange="fieldUpdate('crimp',this.value)">
+          <option value="nein" ${e.crimp==='nein'?'selected':''}>ohne</option>
+          <option value="taper" ${e.crimp==='taper'?'selected':''}>Tapercrimp</option>
+          <option value="roll" ${e.crimp==='roll'?'selected':''}>Rollcrimp</option>
+        </select>
+      </div>
+
+      <div class="field field-wide">
+        <label>Geschoss</label>
+        <select onchange="fieldUpdate('bulletId',this.value)">
+          <option value="">— auswählen —</option>
+          ${bullets.map(b=>`<option value="${b.id}" ${e.bulletId===b.id?'selected':''}>${esc(bulletLabel(b))}</option>`).join('')}
+        </select>
+        ${bullets.length===0?'<span class="hint">Noch kein Geschoss in der Stammliste — leg eines direkt hier an.</span>':''}
+        <button type="button" class="btn btn-quiet btn-sm" style="margin-top:6px;align-self:flex-start;" onclick="toggleBulletQuickAdd()">${formMode.showBulletQuickAdd?'Abbrechen':'+ Neues Geschoss anlegen'}</button>
+        ${formMode.showBulletQuickAdd?`
+        <div class="grid" style="margin-top:8px;">
+          <div class="field"><label>Hersteller</label><input id="qbHersteller" type="text" placeholder="Sako"></div>
+          <div class="field"><label>Bezeichnung *</label><input id="qbBezeichnung" type="text" placeholder="Blade 656A"></div>
+          <div class="field"><label>Gewicht (gr)</label><input id="qbGewichtGr" type="number" step="0.1" placeholder="162"></div>
+          <div class="field" style="justify-content:flex-end;"><button type="button" class="btn btn-brass btn-sm" onclick="quickAddBullet()">Anlegen &amp; übernehmen</button></div>
+        </div>
+        <span class="hint">Weitere Angaben (BC, Durchmesser, Anlagelänge je Waffe) später im Reiter „Geschosse“ ergänzen.</span>`:''}
+      </div>
+      <div class="field"><label>Gesamtlänge L6 (mm)</label><input type="number" step="0.01" value="${e.oal}" oninput="fieldUpdate('oal',this.value)"></div>
+      <div class="field"><label>Länge bis Ogive (mm)</label><input type="number" step="0.01" value="${e.ogive}" oninput="fieldUpdate('ogive',this.value)"><span class="hint">CBTO</span></div>
+
+      <div class="field"><label>V0 (m/s)</label><input type="number" step="0.1" value="${e.v0}" oninput="fieldUpdate('v0',this.value)"></div>
+      <div class="field"><label>Gruppierung (mm)</label><input type="number" step="0.1" value="${e.gruppe}" oninput="fieldUpdate('gruppe',this.value)"></div>
+      <div class="field"><label>Produzierte Patronen</label><input type="number" step="1" min="0" value="${e.anzahl}" oninput="fieldUpdate('anzahl',this.value)"><span class="hint">Stück</span></div>
+    </div>
+
+    <div class="flag-row">
+      <label class="check flag-check">
+        <input type="checkbox" ${e.jagdtauglich?'checked':''} onchange="toggleEntryFlag('jagdtauglich',this.checked)">
+        <span>Jagdlich geeignet</span>
+      </label>
+      <label class="check flag-check flag-check-standard">
+        <input type="checkbox" ${e.standard?'checked':''} onchange="toggleEntryFlag('standard',this.checked)">
+        <span>★ Standard-Ladung (ersetzt vorherige für dieses Geschoss)</span>
+      </label>
+    </div>
+
+    <div class="field notizen"><label>Notizen</label><textarea rows="2" oninput="fieldUpdate('notizen',this.value)">${esc(e.notizen)}</textarea></div>
+
+    <div class="photo-field">
+      <label>Foto der Gruppierung</label>
+      ${e.gruppeFoto
+        ? `<div class="photo-box">
+             <img src="${e.gruppeFoto}" alt="Gruppierung" class="photo-thumb">
+             <div class="photo-actions">
+               <label class="btn btn-quiet btn-sm">Ersetzen<input type="file" accept="image/*" style="display:none" onchange="handlePhoto(this)"></label>
+               <button class="btn btn-danger btn-sm" onclick="removePhoto()">Foto entfernen</button>
+             </div>
+           </div>`
+        : `<label class="btn btn-quiet photo-add">+ Foto aufnehmen / auswählen<input type="file" accept="image/*" style="display:none" onchange="handlePhoto(this)"></label>`
+      }
+    </div>
+
+    <div class="inspection">
+      <p class="inspection-title">Hülsenboden-Inspektion nach dem Schuss</p>
+      ${PRESSURE_SIGNS.map((txt,idx)=>`
+        <label class="check">
+          <input type="checkbox" ${e.pressureFlags.includes(idx)?'checked':''} onchange="togglePressureFlag(${idx})">
+          <span class="num">${idx+1}</span><span>${txt}</span>
+        </label>`).join('')}
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-quiet" onclick="cancelForm()">Abbrechen</button>
+      <button class="btn btn-brass" onclick="saveEntryForm()">Ladung speichern</button>
+    </div>
+  </div>`;
+}
+
+function renderEntry(c, e){
+  const open = openEntryIds.has(e.id);
+  const flagCount = (e.pressureFlags||[]).length;
+  const geschoss = esc(bulletLabelFor(e));
+  return `
+  <div class="card ${e.standard?'is-standard':''}">
+    <button class="entry-head" onclick="toggleEntry('${e.id}')">
+      <span class="charge-block">
+        <span class="charge-gr">${e.pulverGr||'–'}<small>gr</small></span>
+        <span class="charge-g">${e.pulverG||'–'} g</span>
+      </span>
+      <span class="entry-meta">
+        <span class="entry-line1">${esc(e.pulverSorte)||'– Pulver'}</span>
+        <span class="entry-line2">${geschoss}${e.oal?' · L6 '+e.oal:''}${e.v0?' · V0 '+e.v0:''}</span>
+      </span>
+      <span class="entry-side">
+        <span class="entry-date">${e.datum}</span>
+        ${e.standard?'<span class="standard-pill">★ Standard</span>':''}
+        ${e.jagdtauglich?'<span class="hunt-pill">Jagd</span>':''}
+        ${labelMissing(e)?'<span class="warn-pill">⚠ Kein Aufkleber</span>':''}
+        ${flagCount>0?`<span class="warn-pill">⚠ ${flagCount}</span>`:''}
+      </span>
+    </button>
+    <div class="entry-body ${open?'open':''}">
+      <div class="detailgrid">
+        <div><span class="k">Hülse</span><span class="v">${esc(e.huelseHersteller)||'–'}${e.huelseMal!==''?' · '+e.huelseMal+'. Ladung':''}</span></div>
+        <div><span class="k">Anzündhütchen</span><span class="v">${esc(e.azhTyp)||'–'}</span></div>
+        <div><span class="k">Crimp</span><span class="v">${crimpLabel(e.crimp)}</span></div>
+        <div><span class="k">L6 Gesamtlänge</span><span class="v mono">${e.oal?e.oal+' mm':'–'}</span></div>
+        <div><span class="k">Länge bis Ogive</span><span class="v mono">${e.ogive?e.ogive+' mm':'–'}</span></div>
+        <div><span class="k">V0</span><span class="v mono">${e.v0?e.v0+' m/s':'–'}</span></div>
+        <div><span class="k">Gruppierung</span><span class="v mono">${e.gruppe?e.gruppe+' mm':'–'}</span></div>
+        <div><span class="k">Produzierte Patronen</span><span class="v mono">${e.anzahl?e.anzahl+' Stk':'–'}</span></div>
+        <div><span class="k">Status</span><span class="v">${[e.standard?'★ Standard-Ladung':'', e.jagdtauglich?'Jagdlich geeignet':''].filter(Boolean).join(' · ')||'–'}</span></div>
+      </div>
+      ${e.notizen?`<p class="notes">${esc(e.notizen)}</p>`:''}
+      ${flagCount>0?`<div class="flags"><span class="flags-title">Erfasste Druckanzeichen</span><ul>${e.pressureFlags.map(i=>`<li>${PRESSURE_SIGNS[i]}</li>`).join('')}</ul></div>`:''}
+      ${e.gruppeFoto?`<div class="detail-photo"><span class="k">Gruppierung</span><img src="${e.gruppeFoto}" alt="Gruppierung" onclick="window.open('${e.gruppeFoto}','_blank')"></div>`:''}
+      <div class="label-preview-wrap">
+        <span class="k">Box-Aufkleber · Vorschau</span>
+        <div class="label-preview">
+          <div class="lp-cal">${esc(c.name)}</div>
+          <div class="lp-pow">${esc(e.pulverSorte)||'–'}</div>
+          <div class="lp-chg">${e.pulverGr||'–'} gr / ${e.pulverG||'–'} g</div>
+          <div class="lp-bul">${geschoss}</div>
+          <div class="lp-meta">Hülse: ${esc(e.huelseHersteller)||'–'}${e.huelseMal!==''?' ('+e.huelseMal+'x)':''} · AZH: ${esc(e.azhTyp)||'–'}</div>
+          <div class="lp-meta">${e.oal?'L6: '+e.oal+' mm':''}${e.ogive?' · Ogive: '+e.ogive+' mm':''}</div>
+          ${e.v0?`<div class="lp-meta">V0: ${e.v0} m/s</div>`:''}
+          <div class="lp-date">geladen: ${e.datum}</div>
+        </div>
+        <label class="check flag-check" style="margin-top:8px;">
+          <input type="checkbox" ${e.etikettGedruckt?'checked':''} onchange="toggleEtikettGedruckt('${c.id}','${e.id}')">
+          <span>Aufkleber gedruckt${labelMissing(e)?' — noch offen für '+e.anzahl+' produzierte Patronen':''}</span>
+        </label>
+      </div>
+      <div class="entry-actions">
+        <button class="btn btn-quiet btn-sm" onclick='startEditEntry(${JSON.stringify(e).replace(/'/g,"&#39;")})'>Bearbeiten</button>
+        <button class="btn btn-quiet btn-sm" onclick='startDuplicateEntry(${JSON.stringify(e).replace(/'/g,"&#39;")})'>Duplizieren</button>
+        <button class="btn btn-quiet btn-sm" onclick="openPdf('entry','${c.id}','${e.id}')">Protokoll (PDF)</button>
+        <button class="btn btn-quiet btn-sm" onclick="openPdf('label','${c.id}','${e.id}')">Aufkleber-Bogen (PDF)</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteEntry('${c.id}','${e.id}')">Löschen</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderStandardBanner(c){
+  const entries = c.entries.filter(x=>x.standard);
+  if(entries.length===0) return '';
+  return entries.map(e=>`<div class="standard-banner">
+    <div>
+      <div class="sb-title">★ Standardladung · ${esc(bulletLabelFor(e))}</div>
+      <div class="sb-line">${esc(e.pulverSorte)||'–'} ${e.pulverGr||'–'} gr${e.jagdtauglich?' · Jagdlich geeignet':''}</div>
+      <div class="sb-sub">${e.v0?'V0 '+e.v0+' m/s':''}${e.v0&&e.gruppe?' · ':''}${e.gruppe?'Gruppe '+e.gruppe+' mm':''}${e.anzahl?' · '+e.anzahl+' Stk produziert':''}</div>
+    </div>
+  </div>`).join('');
+}
+
+function renderLabelWarningBanner(c){
+  const missing = c.entries.filter(labelMissing);
+  if(missing.length===0) return '';
+  return `<div class="label-warning-banner"><p>⚠ ${missing.length} Ladung${missing.length===1?'':'en'} mit produzierten Patronen ohne gedruckten Aufkleber.</p></div>`;
+}
+
+function renderMigrationBanner(){
+  if(migration) return '';
+  const n = pendingMigrationCount();
+  if(n===0) return '';
+  return `<div class="migration-banner">
+    <p>${n} Ladung${n===1?'':'en'} verwenden noch das alte Freitextfeld für Geschoss.</p>
+    <button class="btn btn-brass btn-sm" onclick="startMigration()">Jetzt zuordnen</button>
+  </div>`;
+}
+function renderMigrationForm(){
+  const g = migration.groups;
+  if(g.length===0){
+    return `<div class="card form"><p class="form-title">Geschosse zuordnen</p><p class="empty">Nichts (mehr) zuzuordnen.</p>
+      <div class="form-actions"><button class="btn btn-brass" onclick="cancelMigration()">Schließen</button></div></div>`;
+  }
+  let html = `<div class="main-head"><h2>Geschosse zuordnen</h2></div>
+    <p style="font-size:12.5px;color:var(--ink-dim);margin:0 0 14px;">
+      Für jede bisher als Freitext erfasste Kombination: einem vorhandenen Geschoss zuordnen oder als neuen Stammdatensatz anlegen. Nichts wird automatisch geraten.
+    </p>`;
+  g.forEach((grp,idx)=>{
+    const old = ((grp.hersteller?grp.hersteller+' ':'')+(grp.gewichtGr?grp.gewichtGr+' gr ':'')+(grp.typ||'')).trim() || '(leer)';
+    html += `<div class="migration-group">
+      <div class="migration-group-old">Bisher: ${esc(old)} · ${grp.count} Ladung${grp.count===1?'':'en'}</div>
+      <div class="field" style="margin-top:8px;">
+        <label>Zuordnung</label>
+        <select onchange="migrationChoiceUpdate(${idx},this.value)">
+          <option value="new" ${grp.choice==='new'?'selected':''}>Neues Geschoss anlegen</option>
+          ${bullets.map(b=>`<option value="${b.id}" ${grp.choice===b.id?'selected':''}>${esc(bulletLabel(b))}</option>`).join('')}
+        </select>
+      </div>
+      ${grp.choice==='new'?`
+      <div class="grid">
+        <div class="field"><label>Hersteller</label><input type="text" value="${esc(grp.hersteller)}" oninput="migrationFieldUpdate(${idx},'hersteller',this.value)"></div>
+        <div class="field"><label>Bezeichnung</label><input type="text" value="${esc(grp.typ)}" oninput="migrationFieldUpdate(${idx},'typ',this.value)"></div>
+        <div class="field"><label>Gewicht (gr)</label><input type="number" step="0.1" value="${esc(grp.gewichtGr)}" oninput="migrationFieldUpdate(${idx},'gewichtGr',this.value)"></div>
+      </div>`:''}
+    </div>`;
+  });
+  html += `<div class="form-actions">
+    <button class="btn btn-quiet" onclick="cancelMigration()">Abbrechen</button>
+    <button class="btn btn-brass" onclick="applyMigration()">Zuordnung übernehmen</button>
+  </div>`;
+  return html;
+}
+
+function renderEntriesArea(c){
+  const allEntries = c.entries;
+  const groupsAll = groupEntriesByBullet(allEntries);
+  let html = '';
+  if(allEntries.length>1){
+    html += `<div class="filter-row"><label>Geschoss</label><select onchange="geschossFilter=this.value;render()">
+      <option value="all" ${geschossFilter==='all'?'selected':''}>Alle (${allEntries.length})</option>
+      ${groupsAll.map(g=>`<option value="${g.key}" ${geschossFilter===g.key?'selected':''}>${esc(g.label)} (${g.entries.length})</option>`).join('')}
+    </select></div>`;
+  }
+  const entries = geschossFilter==='all' ? allEntries : allEntries.filter(e=>bulletGroupKeyFor(e)===geschossFilter);
+  const groups = groupEntriesByBullet(entries);
+  html += '<div class="entries">';
+  if(allEntries.length===0 && !formMode) html += '<p class="empty">Noch keine Ladung für dieses Kaliber erfasst.</p>';
+  else if(entries.length===0) html += '<p class="empty">Kein Eintrag für diesen Filter.</p>';
+  else if(groups.length<=1){
+    html += entries.map(e=>renderEntry(c,e)).join('');
+  } else {
+    groups.forEach(g=>{
+      const closed = closedBulletGroups.has(g.key);
+      html += `<div class="bullet-group">
+        <button class="bullet-group-head" onclick="toggleBulletGroup('${g.key}')">
+          <span class="bullet-group-title">${esc(g.label)}</span>
+          <span class="bullet-group-count">${g.entries.length}<span class="bullet-group-chev">${closed?' ▸':' ▾'}</span></span>
+        </button>
+        <div class="bullet-group-body ${closed?'closed':''}">${g.entries.map(e=>renderEntry(c,e)).join('')}</div>
+      </div>`;
+    });
+  }
+  html += '</div>';
+  return html;
+}
+function toggleBulletGroup(key){
+  if(closedBulletGroups.has(key)) closedBulletGroups.delete(key); else closedBulletGroups.add(key);
+  render();
+}
+function toggleBulletGroupSchiess(key){
+  if(closedBulletGroupsSchiess.has(key)) closedBulletGroupsSchiess.delete(key); else closedBulletGroupsSchiess.add(key);
+  render();
+}
+
+function render(){
+  renderCaliberList();
+  // Reiter-Status
+  const tabs={lade:'tab-lade',schiess:'tab-schiess',geschosse:'tab-geschosse',waffen:'tab-waffen'};
+  Object.keys(tabs).forEach(k=>{ const el=document.getElementById(tabs[k]); if(el) el.className='tab'+(view===k?' active':''); });
+  // Kaliber-Leiste nur in Lade/Schieß relevant
+  const cbar=document.getElementById('caliberBar'); if(cbar) cbar.style.display = (view==='waffen'||view==='geschosse'?'none':'');
+  // Druck-Button kontextabhängig
+  const pb=document.getElementById('printBtn');
+  if(pb){
+    if(view==='waffen'||view==='geschosse'){ pb.style.display='none'; }
+    else { pb.style.display=''; pb.textContent = (view==='schiess'?'Schießbuch drucken':'Ladebuch drucken'); }
+  }
+
+  const main = document.getElementById('mainContent');
+
+  if(migration){ main.innerHTML = renderMigrationForm(); return; }
+  if(view==='waffen'){ renderWaffen(main); return; }
+  if(view==='geschosse'){ renderGeschosse(main); return; }
+
+  const c = state.find(c=>c.id===selectedId);
+  if(!c){
+    main.innerHTML = '<div class="empty">Lege oben ein Kaliber an,<br>um zu beginnen.</div>';
+    return;
+  }
+  if(view==='schiess'){ renderSchiess(c, main); return; }
+
+  let html = `<div class="main-head"><h2>${esc(c.name)}</h2>`;
+  if(!formMode) html += `<button class="btn btn-brass btn-sm" onclick="startNewEntry()">+ Neue Ladung</button>`;
+  html += `</div><div class="scale-strip small"></div><div style="height:12px"></div>`;
+  html += renderStandardBanner(c);
+  html += renderLabelWarningBanner(c);
+  html += renderMigrationBanner();
+  if(formMode && formMode.caliberId===c.id) html += renderForm();
+  html += renderEntriesArea(c);
+  main.innerHTML = html;
+}
+
+/* ---- Waffen-Ansicht ---- */
+function renderWaffen(main){
+  let html = `<div class="main-head"><h2>Waffen</h2>`;
+  if(!weaponForm) html += `<button class="btn btn-brass btn-sm" onclick="startNewWeapon()">+ Neue Waffe</button>`;
+  html += `</div><div class="scale-strip small"></div><div style="height:12px"></div>`;
+  if(weaponForm) html += renderWeaponForm();
+  html += '<div class="entries">';
+  if(weapons.length===0 && !weaponForm) html += '<p class="empty">Noch keine Waffe angelegt.<br>Lege eine an, um sie in Sessions auszuwählen.</p>';
+  html += weapons.map(w=>renderWeapon(w)).join('');
+  html += '</div>';
+  main.innerHTML = html;
+}
+function renderWeaponForm(){
+  const w = weaponForm.weapon;
+  return `
+  <div class="card form">
+    <p class="form-title">${weaponForm.mode==='new'?'Neue Waffe':'Waffe bearbeiten'}</p>
+    <div class="grid">
+      <div class="field field-wide"><label>Bezeichnung *</label><input type="text" placeholder="z. B. Sauer 404 Synchro XT" value="${esc(w.name)}" oninput="weaponFieldUpdate('name',this.value)"></div>
+      <div class="field"><label>Kaliber</label><input type="text" placeholder=".308 Win" value="${esc(w.kaliber)}" oninput="weaponFieldUpdate('kaliber',this.value)"></div>
+      <div class="field"><label>Lauflänge (mm)</label><input type="number" step="1" value="${esc(w.lauflaenge)}" oninput="weaponFieldUpdate('lauflaenge',this.value)"></div>
+      <div class="field"><label>Drall / Twist</label><input type="text" placeholder="1:11" value="${esc(w.drall)}" oninput="weaponFieldUpdate('drall',this.value)"></div>
+      <div class="field field-wide"><label>Zielfernrohr / Optik</label><input type="text" placeholder="z. B. Swarovski Z8i 2-16x50" value="${esc(w.optik)}" oninput="weaponFieldUpdate('optik',this.value)"></div>
+    </div>
+    <div class="field notizen"><label>Notizen</label><textarea rows="2" oninput="weaponFieldUpdate('notizen',this.value)">${esc(w.notizen)}</textarea></div>
+    <div class="form-actions">
+      <button class="btn btn-quiet" onclick="cancelWeaponForm()">Abbrechen</button>
+      <button class="btn btn-brass" onclick="saveWeaponForm()">Waffe speichern</button>
+    </div>
+  </div>`;
+}
+function renderWeapon(w){
+  const usedCount = state.reduce((n,c)=>n+((c.sessions||[]).filter(s=>s.waffeId===w.id).length),0);
+  return `
+  <div class="card">
+    <div class="weapon-head">
+      <div class="weapon-main">
+        <div class="weapon-name">${esc(w.name)}</div>
+        <div class="weapon-sub">${[w.kaliber, w.lauflaenge?w.lauflaenge+' mm':'', w.drall?'Drall '+w.drall:''].filter(Boolean).map(esc).join(' · ')||'—'}</div>
+        ${w.optik?`<div class="weapon-sub">${esc(w.optik)}</div>`:''}
+        ${w.notizen?`<div class="weapon-notes">${esc(w.notizen)}</div>`:''}
+        <div class="weapon-used">${usedCount} Session${usedCount===1?'':'s'} verknüpft</div>
+      </div>
+      <div class="weapon-actions">
+        <button class="btn btn-quiet btn-sm" onclick='startEditWeapon(${JSON.stringify(w).replace(/'/g,"&#39;")})'>Bearbeiten</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteWeapon('${w.id}')">Löschen</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---- Geschosse-Ansicht ---- */
+function renderGeschosse(main){
+  let html = `<div class="main-head"><h2>Geschosse</h2>`;
+  if(!bulletForm) html += `<button class="btn btn-brass btn-sm" onclick="startNewBullet()">+ Neues Geschoss</button>`;
+  html += `</div><div class="scale-strip small"></div><div style="height:12px"></div>`;
+  const n = pendingMigrationCount();
+  if(n>0 && !bulletForm){
+    html += `<div class="migration-banner"><p>${n} Ladung${n===1?'':'en'} im Ladebuch verwenden noch Freitext statt Stammdaten.</p>
+      <button class="btn btn-brass btn-sm" onclick="startMigration()">Jetzt zuordnen</button></div>`;
+  }
+  if(bulletForm) html += renderBulletForm();
+  html += '<div class="entries">';
+  if(bullets.length===0 && !bulletForm) html += '<p class="empty">Noch kein Geschoss angelegt.<br>Lege eines an, um es Ladungen zuzuordnen.</p>';
+  html += bullets.map(b=>renderBullet(b)).join('');
+  html += '</div>';
+  main.innerHTML = html;
+}
+function renderBulletForm(){
+  const b = bulletForm.bullet;
+  const anlagen = b.anlagen || [];
+  const noWeapons = weapons.length===0;
+  return `
+  <div class="card form">
+    <p class="form-title">${bulletForm.mode==='new'?'Neues Geschoss':'Geschoss bearbeiten'}</p>
+    <div class="grid">
+      <div class="field"><label>Hersteller</label><input type="text" placeholder="Sako" value="${esc(b.hersteller)}" oninput="bulletFieldUpdate('hersteller',this.value)"></div>
+      <div class="field"><label>Bezeichnung *</label><input type="text" placeholder="Blade 656A" value="${esc(b.bezeichnung)}" oninput="bulletFieldUpdate('bezeichnung',this.value)"></div>
+      <div class="field"><label>Gewicht (g)</label><input id="bf-gewichtG" type="number" step="0.01" value="${b.gewichtG}" oninput="bulletFieldUpdate('gewichtG',this.value)"></div>
+      <div class="field"><label>Gewicht (gr)</label><input id="bf-gewichtGr" type="number" step="0.1" value="${b.gewichtGr}" oninput="bulletFieldUpdate('gewichtGr',this.value)"></div>
+      <div class="field"><label>BC</label><input type="number" step="0.001" placeholder="0.398" value="${esc(b.bc)}" oninput="bulletFieldUpdate('bc',this.value)"></div>
+      <div class="field"><label>Durchmesser (mm)</label><input type="number" step="0.001" placeholder="7.82" value="${esc(b.durchmesser)}" oninput="bulletFieldUpdate('durchmesser',this.value)"></div>
+    </div>
+    <div class="field notizen"><label>Notizen</label><textarea rows="2" oninput="bulletFieldUpdate('notizen',this.value)">${esc(b.notizen)}</textarea></div>
+
+    <div class="anlage-block">
+      <div class="shots-head">
+        <span class="inspection-title" style="margin:0">Anlagelänge &amp; Setztiefe je Waffe</span>
+        <button class="btn btn-quiet btn-sm" onclick="addAnlage()" ${noWeapons?'disabled':''}>+ Waffe</button>
+      </div>
+      ${noWeapons?'<span class="hint">Noch keine Waffe angelegt — Reiter „Waffen“.</span>':''}
+      ${anlagen.map((a,i)=>`
+        <div class="anlage-row">
+          <div class="field"><label>Waffe</label>
+            <select onchange="anlageUpdate(${i},'weaponId',this.value)">
+              <option value="">— wählen —</option>
+              ${weapons.map(w=>`<option value="${w.id}" ${a.weaponId===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Anlage Züge (CBTO, mm)</label><input type="number" step="0.01" value="${a.cbtoAnlage}" oninput="anlageUpdate(${i},'cbtoAnlage',this.value)"></div>
+          <div class="field"><label>Setztiefe (CBTO, mm)</label><input type="number" step="0.01" value="${a.cbtoSetztiefe}" oninput="anlageUpdate(${i},'cbtoSetztiefe',this.value)"></div>
+          <button class="anlage-del" onclick="anlageRemove(${i})">✕</button>
+        </div>`).join('')}
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-quiet" onclick="cancelBulletForm()">Abbrechen</button>
+      <button class="btn btn-brass" onclick="saveBulletForm()">Geschoss speichern</button>
+    </div>
+  </div>`;
+}
+function renderBullet(b){
+  const usage = bulletUsage(b.id);
+  const anlagen = b.anlagen || [];
+  return `
+  <div class="card">
+    <div class="weapon-head">
+      <div class="weapon-main">
+        <div class="weapon-name">${esc(bulletLabel(b))}</div>
+        <div class="bullet-sub">${[b.bc?'BC '+b.bc:'', b.durchmesser?'Ø '+b.durchmesser+' mm':''].filter(Boolean).join(' · ')||'—'}</div>
+        ${b.notizen?`<div class="weapon-notes">${esc(b.notizen)}</div>`:''}
+        ${anlagen.length?`<div class="bullet-anlagen">${anlagen.map(a=>{
+          const w=weaponById(a.weaponId);
+          return `<div class="bullet-anlage-row"><span class="k2">${w?esc(w.name):'—'}</span><span>${a.cbtoAnlage?'Anlage '+a.cbtoAnlage+' mm':''}${a.cbtoAnlage&&a.cbtoSetztiefe?' · ':''}${a.cbtoSetztiefe?'Setztiefe '+a.cbtoSetztiefe+' mm':''}</span></div>`;
+        }).join('')}</div>`:''}
+        <div class="weapon-used">${usage.ladungen} Ladung${usage.ladungen===1?'':'en'} · ${usage.sessions} Session${usage.sessions===1?'':'s'}</div>
+      </div>
+      <div class="weapon-actions">
+        <button class="btn btn-quiet btn-sm" onclick='startEditBullet(${JSON.stringify(b).replace(/'/g,"&#39;")})'>Bearbeiten</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteBullet('${b.id}')">Löschen</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---- Schießbuch-Ansicht ---- */
+function renderSchiess(c, main){
+  const sessions = c.sessions || [];
+  let html = `<div class="main-head"><h2>${esc(c.name)}</h2>`;
+  if(!sessionForm) html += `<button class="btn btn-brass btn-sm" onclick="startNewSession()">+ Neue Session</button>`;
+  html += `</div><div class="scale-strip small"></div><div style="height:12px"></div>`;
+
+  // Auswertung
+  html += renderSchiessStats(sessions);
+
+  if(sessionForm && sessionForm.caliberId===c.id) html += renderSessionForm(c);
+
+  const groupsAll = groupSessionsByBullet(c, sessions);
+  if(sessions.length>1){
+    html += `<div class="filter-row"><label>Geschoss</label><select onchange="geschossFilterSchiess=this.value;render()">
+      <option value="all" ${geschossFilterSchiess==='all'?'selected':''}>Alle (${sessions.length})</option>
+      ${groupsAll.map(g=>`<option value="${g.key}" ${geschossFilterSchiess===g.key?'selected':''}>${esc(g.label)} (${g.sessions.length})</option>`).join('')}
+    </select></div>`;
+  }
+  const filtered = geschossFilterSchiess==='all' ? sessions : sessions.filter(s=>{
+    const ladung = s.ladungId ? (c.entries||[]).find(e=>e.id===s.ladungId) : null;
+    const key = ladung ? bulletGroupKeyFor(ladung) : '__none__';
+    return key===geschossFilterSchiess;
+  });
+  const groups = groupSessionsByBullet(c, filtered);
+
+  html += '<div class="entries">';
+  if(sessions.length===0 && !sessionForm) html += '<p class="empty">Noch keine Schieß-Session für dieses Kaliber erfasst.</p>';
+  else if(filtered.length===0) html += '<p class="empty">Kein Eintrag für diesen Filter.</p>';
+  else if(groups.length<=1){
+    html += filtered.map(s=>renderSession(c,s)).join('');
+  } else {
+    groups.forEach(g=>{
+      const closed = closedBulletGroupsSchiess.has(g.key);
+      html += `<div class="bullet-group">
+        <button class="bullet-group-head" onclick="toggleBulletGroupSchiess('${g.key}')">
+          <span class="bullet-group-title">${esc(g.label)}</span>
+          <span class="bullet-group-count">${g.sessions.length}<span class="bullet-group-chev">${closed?' ▸':' ▾'}</span></span>
+        </button>
+        <div class="bullet-group-body ${closed?'closed':''}">${g.sessions.map(s=>renderSession(c,s)).join('')}</div>
+      </div>`;
+    });
+  }
+  html += '</div>';
+  main.innerHTML = html;
+}
+
+function renderSchiessStats(sessions){
+  const withGroup = sessions.filter(s=>ctcOf(s)!=null);
+  if(withGroup.length===0) return '';
+  const groups = withGroup.map(s=>ctcOf(s));
+  const moas = withGroup.map(s=>sessionMoa(s)).filter(x=>x!=null);
+  const best = Math.min.apply(null, groups);
+  const avg = groups.reduce((a,b)=>a+b,0)/groups.length;
+  const bestMoa = moas.length?Math.min.apply(null,moas):null;
+  const avgMoa = moas.length?(moas.reduce((a,b)=>a+b,0)/moas.length):null;
+
+  // Sparkline (MOA bevorzugt, sonst mm), chronologisch aufsteigend
+  const series = withGroup.slice().reverse().map(s=>{
+    const m=sessionMoa(s); return m!=null?m:ctcOf(s);
+  });
+  const unit = moas.length===withGroup.length ? 'MOA' : 'mm';
+  const spark = sparkline(series);
+
+  return `
+  <div class="stats card">
+    <div class="stats-row">
+      <div class="stat"><span class="stat-k">Beste Gruppe</span><span class="stat-v">${best.toFixed(0)} mm${bestMoa?` <small>${bestMoa.toFixed(2)} MOA</small>`:''}</span></div>
+      <div class="stat"><span class="stat-k">Mittel</span><span class="stat-v">${avg.toFixed(0)} mm${avgMoa?` <small>${avgMoa.toFixed(2)} MOA</small>`:''}</span></div>
+      <div class="stat"><span class="stat-k">Sessions</span><span class="stat-v">${sessions.length}</span></div>
+    </div>
+    <div class="spark-wrap"><span class="stat-k">Verlauf (${unit}, älter → neuer, niedriger = besser)</span>${spark}</div>
+  </div>`;
+}
+function sparkline(vals){
+  if(vals.length<2) return '<div class="spark-empty">Mindestens 2 Sessions mit Gruppierung für den Verlauf.</div>';
+  const w=280,h=46,pad=4;
+  const min=Math.min.apply(null,vals), max=Math.max.apply(null,vals);
+  const rng=(max-min)||1;
+  const pts=vals.map((v,i)=>{
+    const x=pad+i*(w-2*pad)/(vals.length-1);
+    const y=pad+(v-min)/rng*(h-2*pad);   // niedriger Wert = weiter oben (besser)
+    return [x,y];
+  });
+  const poly=pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const dots=pts.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.5"/>`).join('');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none">
+    <polyline points="${poly}" fill="none" stroke="var(--brass)" stroke-width="1.6"/>
+    <g fill="var(--brass)">${dots}</g></svg>`;
+}
+
+function renderSessionForm(c){
+  const s = sessionForm.session;
+  const ladungen = c.entries||[];
+  const ladOpts = ['<option value="">— keine —</option>'].concat(ladungen.map(e=>{
+    const lbl = (e.pulverSorte||'Ladung')+' '+(e.pulverGr||'?')+' gr · '+bulletLabelFor(e)+' · '+e.datum;
+    return `<option value="${e.id}" ${s.ladungId===e.id?'selected':''}>${esc(lbl)}</option>`;
+  })).join('');
+  const waffeOpts = ['<option value="">— keine —</option>'].concat(weapons.map(w=>{
+    const lbl = w.name + (w.kaliber?' · '+w.kaliber:'');
+    return `<option value="${w.id}" ${s.waffeId===w.id?'selected':''}>${esc(lbl)}</option>`;
+  })).join('');
+  const noWeapons = weapons.length===0;
+  const shots = s.shots||[];
+  return `
+  <div class="card form">
+    <p class="form-title">${sessionForm.mode==='new'?'Neue Session':'Session bearbeiten'}</p>
+    <div class="grid">
+      <div class="field"><label>Datum</label><input type="date" value="${s.datum}" oninput="sessionFieldUpdate('datum',this.value)"></div>
+      <div class="field"><label>Distanz (m)</label><input type="number" step="1" value="${s.distanz}" oninput="sessionFieldUpdate('distanz',this.value);render_moaHint()"></div>
+      <div class="field"><label>Schusszahl</label><input type="number" step="1" value="${s.schuss}" oninput="sessionFieldUpdate('schuss',this.value)"></div>
+      <div class="field"><label>Temperatur (°C)</label><input type="number" step="1" value="${s.temperatur}" oninput="sessionFieldUpdate('temperatur',this.value)"></div>
+
+      <div class="field"><label>Gruppe · Außenmaß (mm)</label><input type="number" step="0.1" value="${s.gruppeAussen}" oninput="sessionFieldUpdate('gruppeAussen',this.value);render_moaHint()"><span class="hint">Lochkante zu Lochkante, weiteste Schüsse</span></div>
+      <div class="field"><label>Geschoss-Ø (mm)</label><input type="number" step="0.01" value="${s.geschossKal}" oninput="sessionFieldUpdate('geschossKal',this.value);render_moaHint()"><span class="hint">z. B. 7.82 (.308)</span></div>
+      <div class="field field-wide moa-live"><label>Ergebnis</label><div class="moa-readout" id="moaHint">—</div></div>
+
+      <div class="field"><label>Anschlag</label>
+        <select onchange="sessionFieldUpdate('anschlag',this.value)">
+          ${ANSCHLAG_OPTS.map(o=>`<option ${s.anschlag===o?'selected':''}>${o}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Witterung / Wind</label><input type="text" placeholder="z. B. 3 m/s Seitenwind" value="${esc(s.witterung)}" oninput="sessionFieldUpdate('witterung',this.value)"></div>
+
+      <div class="field field-wide"><label>Waffe (optional)</label>
+        <select onchange="sessionFieldUpdate('waffeId',this.value)" ${noWeapons?'disabled':''}>${waffeOpts}</select>
+        ${noWeapons?'<span class="hint">Noch keine Waffe angelegt — Reiter „Waffen“.</span>':''}
+      </div>
+      <div class="field field-wide"><label>Verwendete Ladung (optional)</label><select onchange="sessionFieldUpdate('ladungId',this.value)">${ladOpts}</select></div>
+      <div class="field field-wide"><label>oder Fabrikmunition (falls nicht selbstgeladen)</label><input type="text" placeholder="z. B. RWS 10,7 g Evolution" value="${esc(s.fabrikMunition||'')}" oninput="sessionFieldUpdate('fabrikMunition',this.value)"></div>
+    </div>
+
+    <label class="check kalt-check">
+      <input type="checkbox" ${s.kaltschuss?'checked':''} onchange="sessionToggleKalt(this.checked)">
+      <span>Kaltschuss / kalter Lauf (erster Schuss aus kaltem Lauf)</span>
+    </label>
+
+    <div class="shots-block">
+      <div class="shots-head">
+        <span class="inspection-title" style="margin:0">Einzelschüsse (optional)</span>
+        <button class="btn btn-quiet btn-sm" onclick="shotAdd()">+ Schuss</button>
+      </div>
+      ${shots.length? `
+      <div class="shots-table">
+        <div class="shots-row shots-header">
+          <span>#</span><span>V0 (m/s)</span><span>Seite (cm)</span><span>Höhe (cm)</span><span></span>
+        </div>
+        ${shots.map((sh,i)=>`
+          <div class="shots-row">
+            <span class="shots-idx">${i+1}</span>
+            <input type="number" step="1" value="${sh.v0}" oninput="shotUpdate(${i},'v0',this.value)">
+            <input type="number" step="0.1" value="${sh.seite}" oninput="shotUpdate(${i},'seite',this.value)" placeholder="±">
+            <input type="number" step="0.1" value="${sh.hoehe}" oninput="shotUpdate(${i},'hoehe',this.value)" placeholder="±">
+            <button class="shots-del" onclick="shotRemove(${i})">✕</button>
+          </div>`).join('')}
+      </div>
+      <span class="hint">Seite/Höhe: Abweichung vom Haltepunkt. + = rechts/hoch, − = links/tief.</span>
+      ` : '<span class="hint">Optional: einzelne Schüsse mit V0 und Lage erfassen — die App rechnet V0-Mittel, Standardabweichung und Extreme Spread.</span>'}
+    </div>
+
+    <div class="field notizen"><label>Notizen</label><textarea rows="2" oninput="sessionFieldUpdate('notizen',this.value)">${esc(s.notizen)}</textarea></div>
+
+    <div class="photo-field">
+      <label>Trefferbild / Foto</label>
+      ${s.foto
+        ? `<div class="photo-box"><img src="${s.foto}" alt="Trefferbild" class="photo-thumb">
+             <div class="photo-actions">
+               <label class="btn btn-quiet btn-sm">Ersetzen<input type="file" accept="image/*" style="display:none" onchange="handleSessionPhoto(this)"></label>
+               <button class="btn btn-danger btn-sm" onclick="removeSessionPhoto()">Foto entfernen</button>
+             </div></div>`
+        : `<label class="btn btn-quiet photo-add">+ Foto aufnehmen / auswählen<input type="file" accept="image/*" style="display:none" onchange="handleSessionPhoto(this)"></label>`
+      }
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-quiet" onclick="cancelSessionForm()">Abbrechen</button>
+      <button class="btn btn-brass" onclick="saveSessionForm()">Session speichern</button>
+    </div>
+  </div>`;
+}
+function render_moaHint(){
+  const el=document.getElementById('moaHint'); if(!el||!sessionForm) return;
+  const s=sessionForm.session;
+  const ctc=ctcOf(s);
+  const m=ctc!=null?moaOf(ctc,s.distanz):null;
+  if(ctc==null){ el.textContent='—'; return; }
+  el.textContent = 'ctc '+ctc.toFixed(1)+' mm' + (m!=null?'  ·  '+m.toFixed(2)+' MOA':'  ·  Distanz fehlt');
+}
+
+function renderSession(c, s){
+  const open = openSessionIds.has(s.id);
+  const ctc = ctcOf(s);
+  const moa = ctc!=null ? moaOf(ctc, s.distanz) : null;
+  const ladung = s.ladungId ? (c.entries||[]).find(e=>e.id===s.ladungId) : null;
+  const waffe = s.waffeId ? weaponById(s.waffeId) : null;
+  const vst = v0Stats(s.shots);
+  return `
+  <div class="card">
+    <button class="entry-head" onclick="toggleSession('${s.id}')">
+      <span class="charge-block">
+        <span class="charge-gr">${ctc!=null?ctc.toFixed(0):'–'}<small>mm</small></span>
+        <span class="charge-g">${moa!=null?moa.toFixed(2)+' MOA':(s.distanz?s.distanz+' m':'')}</span>
+      </span>
+      <span class="entry-meta">
+        <span class="entry-line1">${s.distanz?s.distanz+' m':'– '} · ${s.schuss?s.schuss+' Schuss':'–'}${s.kaltschuss?' · Kaltschuss':''}</span>
+        <span class="entry-line2">${waffe?esc(waffe.name)+' · ':''}${esc(s.anschlag)}${ladung?' · '+esc((ladung.pulverSorte||'')+' '+(ladung.pulverGr||'')+'gr · '+bulletLabelFor(ladung)):(s.fabrikMunition?' · '+esc(s.fabrikMunition):'')}</span>
+      </span>
+      <span class="entry-side">
+        <span class="entry-date">${s.datum}</span>
+        ${s.foto?'<span class="foto-pill">Foto</span>':''}
+      </span>
+    </button>
+    <div class="entry-body ${open?'open':''}">
+      <div class="detailgrid">
+        <div><span class="k">Distanz</span><span class="v mono">${s.distanz?s.distanz+' m':'–'}</span></div>
+        <div><span class="k">Gruppierung (ctc)</span><span class="v mono">${ctc!=null?ctc.toFixed(1)+' mm':'–'}${moa!=null?' · '+moa.toFixed(2)+' MOA':''}</span></div>
+        <div><span class="k">Schusszahl</span><span class="v mono">${s.schuss||'–'}</span></div>
+        <div><span class="k">Temperatur</span><span class="v mono">${s.temperatur!==''&&s.temperatur!=null?s.temperatur+' °C':'–'}</span></div>
+        <div><span class="k">Kaltschuss</span><span class="v">${s.kaltschuss?'ja':'nein'}</span></div>
+        <div><span class="k">Anschlag</span><span class="v">${esc(s.anschlag)}</span></div>
+        <div><span class="k">Witterung</span><span class="v">${esc(s.witterung)||'–'}</span></div>
+        ${(parseFloat(s.gruppeAussen)>0)?`<div><span class="k">Messung</span><span class="v mono">${s.gruppeAussen} − ${s.geschossKal||0} mm</span></div>`:''}
+      </div>
+      ${waffe?`<div class="ladung-ref"><span class="k">Waffe</span><span class="v">${esc(waffe.name)}${waffe.kaliber?' · '+esc(waffe.kaliber):''}${waffe.optik?' · '+esc(waffe.optik):''}</span></div>`:''}
+      ${ladung?`<div class="ladung-ref"><span class="k">Verwendete Ladung</span><span class="v">${esc((ladung.pulverSorte||'-')+' · '+(ladung.pulverGr||'-')+' gr · '+bulletLabelFor(ladung)+' · '+ladung.datum)}</span></div>`:''}
+      ${(!ladung && s.fabrikMunition)?`<div class="ladung-ref"><span class="k">Fabrikmunition</span><span class="v">${esc(s.fabrikMunition)}</span></div>`:''}
+      ${vst?`<div class="v0stats">
+        <div class="stat"><span class="stat-k">V0 Mittel</span><span class="stat-v">${vst.mean.toFixed(0)}<small>m/s</small></span></div>
+        <div class="stat"><span class="stat-k">SD</span><span class="stat-v">${vst.sd!=null?vst.sd.toFixed(1):'–'}<small>m/s</small></span></div>
+        <div class="stat"><span class="stat-k">Spread (ES)</span><span class="stat-v">${vst.es.toFixed(0)}<small>m/s</small></span></div>
+        <div class="stat"><span class="stat-k">Schüsse</span><span class="stat-v">${vst.n}</span></div>
+      </div>`:''}
+      ${scatterOf(s.shots)}
+      ${s.notizen?`<p class="notes">${esc(s.notizen)}</p>`:''}
+      ${s.foto?`<div class="detail-photo"><span class="k">Trefferbild</span><img src="${s.foto}" alt="Trefferbild" onclick="window.open('${s.foto}','_blank')"></div>`:''}
+      <div class="entry-actions">
+        <button class="btn btn-quiet btn-sm" onclick='startEditSession(${JSON.stringify(s).replace(/'/g,"&#39;")})'>Bearbeiten</button>
+        <button class="btn btn-quiet btn-sm" onclick="openSessionPdf('${c.id}','${s.id}')">Protokoll (PDF)</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSession('${c.id}','${s.id}')">Löschen</button>
+      </div>
+    </div>
+  </div>`;
+}
+/* Mini-Streubild aus Seite/Höhe der Einzelschüsse */
+function scatterOf(shots){
+  const pts=(shots||[]).map(x=>({x:parseFloat(x.seite),y:parseFloat(x.hoehe)})).filter(p=>!isNaN(p.x)&&!isNaN(p.y));
+  if(pts.length<2) return '';
+  const size=150, c=size/2;
+  let m=1;
+  pts.forEach(p=>{ m=Math.max(m,Math.abs(p.x),Math.abs(p.y)); });
+  m=m*1.15;
+  const sc=v=>c+(v/m)*(c-10);
+  const dots=pts.map((p,i)=>`<circle cx="${sc(p.x).toFixed(1)}" cy="${(size-sc(p.y)).toFixed(1)}" r="3.5" fill="var(--brass)"/><text x="${(sc(p.x)+5).toFixed(1)}" y="${(size-sc(p.y)+3).toFixed(1)}" font-size="8" fill="var(--ink-dim)">${i+1}</text>`).join('');
+  return `<div class="scatter-wrap"><span class="k">Trefferlage (Seite/Höhe, cm)</span>
+    <svg class="scatter" viewBox="0 0 ${size} ${size}" width="150" height="150">
+      <line x1="${c}" y1="6" x2="${c}" y2="${size-6}" stroke="var(--line)" stroke-width="1"/>
+      <line x1="6" y1="${c}" x2="${size-6}" y2="${c}" stroke="var(--line)" stroke-width="1"/>
+      ${dots}
+    </svg></div>`;
+}
+function toggleEntry(id){
+  if(openEntryIds.has(id)) openEntryIds.delete(id); else openEntryIds.add(id);
+  render();
+}
+
+function exportData(){ document.getElementById('backupArea').value = JSON.stringify({calibers:state, weapons:weapons, bullets:bullets}, null, 2); }
+function importData(){
+  const val = document.getElementById('backupArea').value.trim();
+  if(!val) return;
+  try{
+    const parsed = JSON.parse(val);
+    let cal, wpn, bul;
+    if(Array.isArray(parsed)){ cal = parsed; wpn = weapons; bul = bullets; }   // Legacy (nur Kaliber)
+    else if(parsed && Array.isArray(parsed.calibers)){
+      cal = parsed.calibers;
+      wpn = Array.isArray(parsed.weapons)?parsed.weapons:[];
+      bul = Array.isArray(parsed.bullets)?parsed.bullets:[];
+    }
+    else throw new Error('ungültig');
+    if(!confirm('Vorhandene Daten auf diesem Gerät überschreiben?')) return;
+    cal.forEach(c=>{ if(c.entries) c.entries.sort(entrySortCompare); });
+    state = cal; save();
+    weapons = wpn; saveWeapons();
+    bullets = bul; saveBullets();
+    selectedId = state[0]?.id || null;
+    render();
+    alert('Import erfolgreich.');
+  }catch(e){ alert('Der eingefügte Text ist kein gültiges Ladebuch-Backup.'); }
+}
+
+document.getElementById('newCaliberInput').addEventListener('keydown', e=>{ if(e.key==='Enter') addCaliber(); });
+
+render();
+
+// PWA: Service Worker registrieren (fuer Offline-Betrieb)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
