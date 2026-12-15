@@ -747,6 +747,59 @@ function entrySortCompare(a,b){
   return a.datum < b.datum ? 1 : -1;
 }
 
+/* ---- Wählbare Sortierung der Ladungsliste (nur Ansicht/Druck, gespeicherte Daten bleiben unverändert) ---- */
+const SORT_KEY = 'ladebuch-sort';
+const SORT_OPTIONS = [
+  ['ladung_auf', 'Ladungsgewicht, niedrig → hoch'],
+  ['ladung_ab',  'Ladungsgewicht, hoch → niedrig'],
+  ['datum_neu',  'Datum, neueste zuerst'],
+  ['datum_alt',  'Datum, älteste zuerst'],
+  ['gruppe',     'Beste Gruppierung zuerst (kleinste mm)'],
+  ['v0',         'Höchste V0 zuerst'],
+  ['cbto',       'Länge bis Ogive (CBTO), kurz → lang'],
+  ['standard',   'Standard- und Jagdladungen zuerst'],
+  ['anzahl',     'Meiste produzierte Patronen zuerst'],
+  ['aufkleber',  'Aufkleber offen zuerst'],
+  ['pulver',     'Pulversorte A–Z']
+];
+let sortMode = (function(){
+  try{ const v = localStorage.getItem(SORT_KEY); if(v && SORT_OPTIONS.some(o=>o[0]===v)) return v; }catch(e){}
+  return 'ladung_auf';
+})();
+function setSortMode(v){
+  sortMode = v;
+  try{ localStorage.setItem(SORT_KEY, v); }catch(e){}
+  render();
+}
+function numOrNull(v){ const n = parseFloat(v); return isNaN(n) ? null : n; }
+/* Zahl-Vergleich, leere Werte immer ans Ende */
+function cmpNum(x, y, dir){
+  if(x===null && y===null) return 0;
+  if(x===null) return 1;
+  if(y===null) return -1;
+  return dir*(x-y);
+}
+function sortEntriesForView(entries, mode){
+  mode = mode || sortMode;
+  const flagRank = e => (e.standard?0:(e.jagdtauglich?1:2));
+  const primary = {
+    ladung_auf: (a,b)=>0,                                       // Standard-Sortierung, siehe Fallback unten
+    ladung_ab:  (a,b)=>-entrySortCompare(a,b),
+    datum_neu:  (a,b)=> a.datum===b.datum ? 0 : (a.datum<b.datum?1:-1),
+    datum_alt:  (a,b)=> a.datum===b.datum ? 0 : (a.datum<b.datum?-1:1),
+    gruppe:     (a,b)=>cmpNum(numOrNull(a.gruppe)>0?numOrNull(a.gruppe):null, numOrNull(b.gruppe)>0?numOrNull(b.gruppe):null, 1),
+    v0:         (a,b)=>cmpNum(numOrNull(a.v0), numOrNull(b.v0), -1),
+    cbto:       (a,b)=>cmpNum(numOrNull(a.ogive), numOrNull(b.ogive), 1),
+    standard:   (a,b)=>flagRank(a)-flagRank(b),
+    anzahl:     (a,b)=>cmpNum(numOrNull(a.anzahl), numOrNull(b.anzahl), -1),
+    aufkleber:  (a,b)=>(labelMissing(b)?1:0)-(labelMissing(a)?1:0),
+    pulver:     (a,b)=>{ const x=(a.pulverSorte||'').trim(), y=(b.pulverSorte||'').trim();
+                         if(!x && !y) return 0; if(!x) return 1; if(!y) return -1; return x.localeCompare(y,'de'); }
+  }[mode] || (()=>0);
+  // Bei Gleichstand immer: Ladungsgewicht aufsteigend, dann Datum (neueste zuerst)
+  return entries.slice().sort((a,b)=> primary(a,b) || entrySortCompare(a,b));
+}
+
 function showAddRow(){ document.getElementById('addRow').style.display='flex'; document.getElementById('newCaliberInput').focus(); }
 function hideAddRow(){ document.getElementById('addRow').style.display='none'; document.getElementById('newCaliberInput').value=''; }
 
@@ -1332,7 +1385,7 @@ function buildPrintAreaLade(){
     html += '<section class="print-section"><h2>'+esc(c.name)+'</h2>';
     if(c.entries.length===0){ html += '<p>Keine Ladungen erfasst.</p>'; }
     else {
-      const groups = groupEntriesByBullet(c.entries);
+      const groups = groupEntriesByBullet(sortEntriesForView(c.entries));
       groups.forEach(g=>{
         if(groups.length>1) html += '<h3>'+esc(g.label)+'</h3>';
         html += '<table class="print-table"><thead><tr><th>Datum</th><th>Hülse</th><th>AZH</th><th>Pulver</th><th>g / gr</th>'+(groups.length>1?'':'<th>Geschoss</th>')+'<th>L6</th><th>Ogive</th><th>V0</th><th>Gruppe</th><th>Stk</th><th>Crimp</th><th>Druckanz.</th><th>Status</th><th>Notizen</th></tr></thead><tbody>';
@@ -1616,9 +1669,13 @@ function renderEntriesArea(c){
     html += `<div class="filter-row"><label>Geschoss</label><select onchange="geschossFilter=this.value;render()">
       <option value="all" ${geschossFilter==='all'?'selected':''}>Alle (${allEntries.length})</option>
       ${groupsAll.map(g=>`<option value="${g.key}" ${geschossFilter===g.key?'selected':''}>${esc(g.label)} (${g.entries.length})</option>`).join('')}
+    </select></div>
+    <div class="filter-row"><label>Sortierung</label><select onchange="setSortMode(this.value)">
+      ${SORT_OPTIONS.map(o=>`<option value="${o[0]}" ${sortMode===o[0]?'selected':''}>${o[1]}</option>`).join('')}
     </select></div>`;
   }
-  const entries = geschossFilter==='all' ? allEntries : allEntries.filter(e=>bulletGroupKeyFor(e)===geschossFilter);
+  const filtered = geschossFilter==='all' ? allEntries : allEntries.filter(e=>bulletGroupKeyFor(e)===geschossFilter);
+  const entries = sortEntriesForView(filtered);
   const groups = groupEntriesByBullet(entries);
   html += '<div class="entries">';
   if(allEntries.length===0 && !formMode) html += '<p class="empty">Noch keine Ladung für dieses Kaliber erfasst.</p>';
