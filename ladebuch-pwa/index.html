@@ -443,13 +443,21 @@ header{margin-bottom:18px;}
 
 <details class="backup">
   <summary>Sicherung · Export &amp; Import</summary>
-  <p>Deine Daten liegen nur lokal auf diesem Gerät. Zum Sichern oder Übertragen: Text unten kopieren bzw. hier einfügen.</p>
-  <textarea id="backupArea" readonly></textarea>
+  <p>Deine Daten liegen nur lokal auf diesem Gerät. <b>Empfohlen:</b> Backup als Datei sichern und auf dem anderen Gerät als Datei einlesen. Mit Fotos kann ein Backup mehrere MB groß werden; als Text zum Kopieren ist das fehleranfällig.</p>
   <div class="backup-actions">
-    <button class="btn btn-quiet btn-sm" onclick="exportData()">Exportieren</button>
-    <button class="btn btn-quiet btn-sm" onclick="document.getElementById('backupArea').readOnly=false;document.getElementById('backupArea').focus();">Zum Einfügen freigeben</button>
-    <button class="btn btn-brass btn-sm" onclick="importData()">Importieren</button>
+    <button class="btn btn-brass btn-sm" onclick="exportFile()">Backup als Datei speichern</button>
+    <label class="btn btn-brass btn-sm" style="cursor:pointer;">Backup-Datei einlesen<input type="file" accept=".json,application/json,text/plain" style="display:none" onchange="importFile(this)"></label>
   </div>
+  <p id="backupStatus" class="hint" style="margin-top:8px;"></p>
+  <details class="backup-text">
+    <summary>Als Text (Kopieren &amp; Einfügen)</summary>
+    <textarea id="backupArea" readonly></textarea>
+    <div class="backup-actions">
+      <button class="btn btn-quiet btn-sm" onclick="exportData()">Exportieren</button>
+      <button class="btn btn-quiet btn-sm" onclick="document.getElementById('backupArea').readOnly=false;document.getElementById('backupArea').focus();">Zum Einfügen freigeben</button>
+      <button class="btn btn-brass btn-sm" onclick="importData()">Importieren</button>
+    </div>
+  </details>
 </details>
 
 <div id="printArea" class="print-only"></div>
@@ -505,7 +513,20 @@ function load(){
   }
   catch(e){ return []; }
 }
-function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+let _quotaWarned = false;
+function save(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){
+    const quota = e && (e.name==='QuotaExceededError' || e.code===22 || /quota/i.test(e.message||''));
+    if(!quota) throw e;
+    // Nicht still scheitern: sonst geht der Eintrag beim Neuladen verloren
+    if(!_quotaWarned){
+      _quotaWarned = true;
+      alert('Achtung: Der Browser-Speicher ist voll, die letzte Änderung wurde NICHT dauerhaft gespeichert.\n\nBitte jetzt unter „Sicherung“ ein Backup als Datei speichern und danach Fotos entfernen (sie belegen fast den ganzen Platz).');
+      setTimeout(()=>{ _quotaWarned=false; }, 15000);
+    }
+  }
+}
 function loadWeapons(){
   try{ const raw = localStorage.getItem(WEAPONS_KEY); return raw ? JSON.parse(raw) : []; }
   catch(e){ return []; }
@@ -2067,28 +2088,119 @@ function toggleEntry(id){
 }
 
 function exportData(){ document.getElementById('backupArea').value = JSON.stringify({calibers:state, weapons:weapons, bullets:bullets}, null, 2); }
-function importData(){
-  const val = document.getElementById('backupArea').value.trim();
-  if(!val) return;
+
+function setBackupStatus(msg){ const el=document.getElementById('backupStatus'); if(el) el.textContent = msg||''; }
+function fmtMio(n){ return (n/1e6).toFixed(2).replace('.',',')+' Mio.'; }
+
+/* Backup als Datei: kein Zwischenablage-Limit, funktioniert auch mit vielen Fotos */
+function exportFile(){
   try{
-    const parsed = JSON.parse(val);
-    let cal, wpn, bul;
-    if(Array.isArray(parsed)){ cal = parsed; wpn = weapons; bul = bullets; }   // Legacy (nur Kaliber)
-    else if(parsed && Array.isArray(parsed.calibers)){
-      cal = parsed.calibers;
-      wpn = Array.isArray(parsed.weapons)?parsed.weapons:[];
-      bul = Array.isArray(parsed.bullets)?parsed.bullets:[];
+    const json = JSON.stringify({calibers:state, weapons:weapons, bullets:bullets});
+    const name = 'ladebuch-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    const blob = new Blob([json], {type:'application/json'});
+    const file = (typeof File==='function') ? new File([blob], name, {type:'application/json'}) : null;
+    if(file && navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
+      navigator.share({files:[file], title:'Ladebuch-Backup'}).catch(()=>{});
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 20000);
     }
-    else throw new Error('ungültig');
-    if(!confirm('Vorhandene Daten auf diesem Gerät überschreiben?')) return;
-    cal.forEach(c=>{ if(c.entries) c.entries.sort(entrySortCompare); });
-    state = cal; save();
-    weapons = wpn; saveWeapons();
-    bullets = bul; saveBullets();
-    selectedId = state[0]?.id || null;
-    render();
-    alert('Import erfolgreich.');
-  }catch(e){ alert('Der eingefügte Text ist kein gültiges Ladebuch-Backup.'); }
+    setBackupStatus('Backup erstellt: '+name+' ('+fmtMio(json.length)+' Zeichen, '+state.length+' Kaliber, '+weapons.length+' Waffen, '+bullets.length+' Geschosse).');
+  }catch(e){ alert('Backup konnte nicht erstellt werden: '+(e&&e.message?e.message:e)); }
+}
+function importFile(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onerror = function(){ alert('Die Datei konnte nicht gelesen werden.'); };
+  reader.onload = function(){ importFromText(String(reader.result||''), f.name); input.value=''; };
+  reader.readAsText(f);
+}
+function importData(){
+  importFromText(document.getElementById('backupArea').value, 'eingefügter Text');
+}
+
+/* Fotos aus einer Kaliber-Liste entfernen (Notlösung bei vollem Browser-Speicher) */
+function stripPhotos(cal){
+  let n = 0;
+  cal.forEach(c=>{
+    (c.entries||[]).forEach(e=>{ if(e.gruppeFoto){ e.gruppeFoto=''; n++; } });
+    (c.sessions||[]).forEach(s=>{ if(s.foto){ s.foto=''; n++; } });
+  });
+  return n;
+}
+
+/* Gemeinsamer Import mit genauer Fehlerdiagnose und Rollback.
+   Ändert erst etwas, wenn alles geprüft ist; schlägt das Speichern fehl, werden die alten Daten wiederhergestellt. */
+function importFromText(text, quelle){
+  const val = String(text||'').replace(/^﻿/,'').trim();
+  if(!val){ alert('Kein Inhalt gefunden ('+quelle+'). Bitte eine Backup-Datei wählen bzw. den Text einfügen.'); return; }
+
+  let parsed;
+  try{ parsed = JSON.parse(val); }
+  catch(e){
+    const endsOk = /[}\]]$/.test(val);
+    alert('Das ist kein lesbares JSON ('+quelle+', '+fmtMio(val.length)+' Zeichen gelesen).\n\n'+
+      (endsOk ? 'Technische Meldung: '+e.message : 'Der Text endet nicht mit } — er wurde vermutlich beim Kopieren/Einfügen abgeschnitten. Bitte stattdessen „Backup als Datei speichern“ und „Backup-Datei einlesen“ verwenden.'));
+    return;
+  }
+
+  let cal, wpn, bul;
+  if(Array.isArray(parsed)){ cal = parsed; wpn = weapons; bul = bullets; }   // Legacy (nur Kaliber)
+  else if(parsed && Array.isArray(parsed.calibers)){
+    cal = parsed.calibers;
+    wpn = Array.isArray(parsed.weapons)?parsed.weapons:[];
+    bul = Array.isArray(parsed.bullets)?parsed.bullets:[];
+  } else {
+    const keys = (parsed && typeof parsed==='object') ? Object.keys(parsed).slice(0,6).join(', ') : typeof parsed;
+    alert('Das JSON enthält keine Ladebuch-Daten (erwartet: „calibers“). Gefunden: '+(keys||'leer')+'.');
+    return;
+  }
+  const bad = cal.findIndex(c=>!c || typeof c!=='object' || typeof c.id!=='string' || typeof c.name!=='string');
+  if(bad>=0){ alert('Kaliber Nr. '+(bad+1)+' im Backup hat kein gültiges Format (id/name fehlt). Import abgebrochen, nichts wurde verändert.'); return; }
+
+  const nLad = cal.reduce((n,c)=>n+((c.entries||[]).length),0);
+  const nSes = cal.reduce((n,c)=>n+((c.sessions||[]).length),0);
+  const summary = cal.length+' Kaliber, '+nLad+' Ladungen, '+nSes+' Sessions, '+wpn.length+' Waffen, '+bul.length+' Geschosse';
+  if(!confirm('Backup gelesen ('+quelle+'): '+summary+'.\n\nVorhandene Daten auf diesem Gerät überschreiben?')) return;
+
+  cal.forEach(c=>{ if(!Array.isArray(c.entries)) c.entries=[]; c.entries.sort(entrySortCompare); });
+
+  const alt = { state:state, weapons:weapons, bullets:bullets,
+    ls:{ s:localStorage.getItem(STORAGE_KEY), w:localStorage.getItem(WEAPONS_KEY), b:localStorage.getItem(BULLETS_KEY) } };
+  function restore(){
+    state=alt.state; weapons=alt.weapons; bullets=alt.bullets;
+    [[STORAGE_KEY,alt.ls.s],[WEAPONS_KEY,alt.ls.w],[BULLETS_KEY,alt.ls.b]].forEach(([k,v])=>{
+      try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(_){}
+    });
+  }
+  function commit(c2){
+    state=c2; weapons=wpn; bullets=bul;
+    save(); saveWeapons(); saveBullets();
+  }
+
+  let hinweis = '';
+  try{
+    commit(cal);
+  }catch(e){
+    restore();
+    const quota = e && (e.name==='QuotaExceededError' || e.code===22 || /quota/i.test(e.message||''));
+    if(!quota){ alert('Speichern fehlgeschlagen: '+(e&&e.message?e.message:e)+'\nDeine bisherigen Daten sind unverändert.'); render(); return; }
+    // Browser-Speicher zu klein für das Backup: Import ohne Fotos anbieten
+    const plain = JSON.parse(JSON.stringify(cal));
+    const n = stripPhotos(plain);
+    if(n===0 || !confirm('Der Browser-Speicher auf diesem Gerät reicht für das Backup nicht aus ('+fmtMio(val.length)+' Zeichen, Grenze meist ca. 5 Mio.).\n\nOhne die '+n+' Fotos importieren? Alle Ladungen, Sessions, Waffen und Geschosse bleiben erhalten; die bisherigen Daten werden nur ersetzt, wenn das klappt.')){
+      alert('Import abgebrochen. Deine bisherigen Daten sind unverändert.'); render(); return;
+    }
+    try{ commit(plain); hinweis = '\n\n'+n+' Fotos wurden nicht übernommen (Speicher voll).'; }
+    catch(e2){ restore(); alert('Auch ohne Fotos reicht der Speicher nicht aus. Deine bisherigen Daten sind unverändert.'); render(); return; }
+  }
+  selectedId = state[0]?.id || null;
+  render();
+  setBackupStatus('Import erfolgreich: '+summary+'.');
+  alert('Import erfolgreich: '+summary+'.'+hinweis);
 }
 
 document.getElementById('newCaliberInput').addEventListener('keydown', e=>{ if(e.key==='Enter') addCaliber(); });
