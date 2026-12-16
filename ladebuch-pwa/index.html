@@ -388,6 +388,25 @@ header{margin-bottom:18px;}
   .charge-gr{font-size:26px;}
 }
 
+
+/* ---------- Dope Card ---------- */
+.dope{margin:12px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 10px 8px;}
+.dope-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.dope-tag{font-family:var(--mono);font-size:9px;color:var(--signal);letter-spacing:.06em;text-transform:uppercase;}
+.dope-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;}
+.dope-ctl select{font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);max-width:100%;}
+.dope-seg{display:inline-flex;gap:4px;}
+.dope-scroll{overflow-x:auto;}
+.dope table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;}
+.dope th{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-dim);text-align:right;font-weight:400;padding:3px 5px;border-bottom:1px solid var(--line);white-space:nowrap;}
+.dope td{text-align:right;padding:4px 5px;border-bottom:1px solid var(--line-soft);white-space:nowrap;}
+.dope th:first-child,.dope td:first-child{text-align:left;}
+.dope tr.dz td{background:#e0e9d5;color:var(--ok);font-weight:600;}
+.dope tr.dm td{color:var(--signal);border-top:1px dashed var(--signal);border-bottom:1px dashed var(--signal);font-size:10.5px;text-align:left;padding:3px 5px;}
+.dope-note{font-size:10.5px;color:var(--ink-dim);line-height:1.45;margin:6px 0 0;}
+.dope-missing{font-size:12.5px;margin:8px 0 4px;}
+.dope-missing-list{margin:0 0 4px 18px;padding:0;font-size:12.5px;line-height:1.5;}
+
 /* ---------- Journal-Gesamtdruck ---------- */
 .print-only{display:none;}
 @media print{
@@ -534,7 +553,7 @@ function loadWeapons(){
 function saveWeapons(){ localStorage.setItem(WEAPONS_KEY, JSON.stringify(weapons)); }
 
 function emptyWeapon(){
-  return { id:uid(), name:'', kaliber:'', lauflaenge:'', optik:'', drall:'', notizen:'' };
+  return { id:uid(), name:'', kaliber:'', lauflaenge:'', optik:'', drall:'', visierhoehe:'', einschiess:'100', klick:'', notizen:'' };
 }
 function startNewWeapon(){ weaponForm = {mode:'new', weapon:emptyWeapon()}; render(); }
 function startEditWeapon(w){ weaponForm = {mode:'edit', weapon:JSON.parse(JSON.stringify(w))}; render(); }
@@ -555,9 +574,91 @@ function deleteWeapon(id){
 }
 function weaponById(id){ return weapons.find(w=>w.id===id) || null; }
 
+/* ================= Dope Card: Flugbahnrechnung (berechnet, nicht gemessen) ================= */
+/* Standard-Widerstandsfunktionen G1/G7 als [Mach, CD]; Punktmasse, Normatmosphäre 15 °C / 1013,25 hPa */
+const DRAG_TABLES = {"G1":[[0.0,0.2629],[0.05,0.2558],[0.1,0.2487],[0.15,0.2413],[0.2,0.2344],[0.25,0.2278],[0.3,0.2214],[0.35,0.2155],[0.4,0.2104],[0.45,0.2061],[0.5,0.2032],[0.55,0.202],[0.6,0.2034],[0.7,0.2165],[0.725,0.223],[0.75,0.2313],[0.775,0.2417],[0.8,0.2546],[0.825,0.2706],[0.85,0.2901],[0.875,0.3136],[0.9,0.3415],[0.925,0.3734],[0.95,0.4084],[0.975,0.4448],[1.0,0.4805],[1.025,0.5136],[1.05,0.5427],[1.075,0.5677],[1.1,0.5883],[1.125,0.6053],[1.15,0.6191],[1.2,0.6393],[1.25,0.6518],[1.3,0.6589],[1.35,0.6621],[1.4,0.6625],[1.45,0.6607],[1.5,0.6573],[1.55,0.6528],[1.6,0.6474],[1.65,0.6413],[1.7,0.6347],[1.75,0.628],[1.8,0.621],[1.85,0.6141],[1.9,0.6072],[1.95,0.6003],[2.0,0.5934],[2.05,0.5867],[2.1,0.5804],[2.15,0.5743],[2.2,0.5685],[2.25,0.563],[2.3,0.5577],[2.35,0.5527],[2.4,0.5481],[2.45,0.5438],[2.5,0.5397],[2.6,0.5325],[2.7,0.5264],[2.8,0.5211],[2.9,0.5168],[3.0,0.5133],[3.1,0.5105],[3.2,0.5084],[3.3,0.5067],[3.4,0.5054],[3.5,0.504],[3.6,0.503],[3.7,0.5022],[3.8,0.5016],[3.9,0.501],[4.0,0.5006],[4.2,0.4998],[4.4,0.4995],[4.6,0.4992],[4.8,0.499],[5.0,0.4988]],"G7":[[0.0,0.1198],[0.05,0.1197],[0.1,0.1196],[0.15,0.1194],[0.2,0.1193],[0.25,0.1194],[0.3,0.1194],[0.35,0.1194],[0.4,0.1193],[0.45,0.1193],[0.5,0.1194],[0.55,0.1193],[0.6,0.1194],[0.65,0.1197],[0.7,0.1202],[0.725,0.1207],[0.75,0.1215],[0.775,0.1226],[0.8,0.1242],[0.825,0.1266],[0.85,0.1306],[0.875,0.1368],[0.9,0.1464],[0.925,0.166],[0.95,0.2054],[0.975,0.2993],[1.0,0.3803],[1.025,0.4015],[1.05,0.4043],[1.075,0.4034],[1.1,0.4014],[1.125,0.3987],[1.15,0.3955],[1.2,0.3884],[1.25,0.381],[1.3,0.3732],[1.35,0.3657],[1.4,0.358],[1.5,0.344],[1.55,0.3376],[1.6,0.3315],[1.65,0.326],[1.7,0.3209],[1.75,0.316],[1.8,0.3117],[1.85,0.3078],[1.9,0.3042],[1.95,0.301],[2.0,0.298],[2.05,0.2951],[2.1,0.2922],[2.15,0.2892],[2.2,0.2864],[2.25,0.2835],[2.3,0.2807],[2.35,0.2779],[2.4,0.2752],[2.45,0.2725],[2.5,0.2697],[2.55,0.267],[2.6,0.2643],[2.65,0.2615],[2.7,0.2588],[2.75,0.2561],[2.8,0.2533],[2.85,0.2506],[2.9,0.2479],[2.95,0.2451],[3.0,0.2424],[3.1,0.2368],[3.2,0.2313],[3.3,0.2258],[3.4,0.2205],[3.5,0.2154],[3.6,0.2106],[3.7,0.206],[3.8,0.2017],[3.9,0.1975],[4.0,0.1935],[4.2,0.1861],[4.4,0.1793],[4.6,0.173],[4.8,0.1672],[5.0,0.1618]]};
+const DOPE_RHO = 1.225, DOPE_SOUND = 340.294, DOPE_G = 9.80665;
+const DOPE_STEP = 20, DOPE_MAX = 300;
+const DOPE_MARKS = [0,500,550,600,650,700];
+const KLICK_OPTS = [['','kein Klickwert'],['moa:0.125','1/8 MOA'],['moa:0.25','1/4 MOA'],['moa:0.5','1/2 MOA'],['moa:1','1 MOA'],['mrad:0.05','0,05 mrad'],['mrad:0.1','0,1 mrad']];
+
+function dragCD(model, mach){
+  const t = DRAG_TABLES[model] || DRAG_TABLES.G1, n = t.length;
+  if(mach <= t[0][0]) return t[0][1];
+  if(mach >= t[n-1][0]) return t[n-1][1];
+  let lo=0, hi=n-1;
+  while(hi-lo>1){ const mid=(lo+hi)>>1; if(t[mid][0]<=mach) lo=mid; else hi=mid; }
+  const f=(mach-t[lo][0])/(t[hi][0]-t[lo][0]);
+  return t[lo][1]+f*(t[hi][1]-t[lo][1]);
+}
+/* Eine Flugbahn bis xMax (RK4, 0,5 ms); liefert Punkte [x, y, v] */
+function dopeRun(v0, bc, model, theta, xMax){
+  const k = DOPE_RHO*Math.PI/(8*703.0696*bc), dt = 0.0005;
+  const f = (s)=>{ const v=Math.hypot(s[2],s[3]); const c=k*dragCD(model,v/DOPE_SOUND)*v; return [s[2], s[3], -c*s[2], -c*s[3]-DOPE_G]; };
+  const add = (s,d,h)=>[s[0]+h*d[0], s[1]+h*d[1], s[2]+h*d[2], s[3]+h*d[3]];
+  let s = [0,0,v0*Math.cos(theta), v0*Math.sin(theta)];
+  const pts = [[0,0,v0]];
+  for(let i=0;i<40000 && s[0]<xMax;i++){
+    const k1=f(s), k2=f(add(s,k1,dt/2)), k3=f(add(s,k2,dt/2)), k4=f(add(s,k3,dt));
+    s = [0,1,2,3].map(j=>s[j]+dt/6*(k1[j]+2*k2[j]+2*k3[j]+k4[j]));
+    const v=Math.hypot(s[2],s[3]);
+    pts.push([s[0], s[1], v]);
+    if(v<30) break;
+  }
+  return pts;
+}
+function dopeAt(pts, xT){
+  for(let i=1;i<pts.length;i++){
+    if(pts[i][0]>=xT){ const a=pts[i-1], b=pts[i], f=(xT-a[0])/((b[0]-a[0])||1); return [xT, a[1]+f*(b[1]-a[1]), a[2]+f*(b[2]-a[2])]; }
+  }
+  return null;
+}
+/* o: {v0 (m/s), bc (lb/in²), model 'G1'|'G7', sightCm, zeroM, massKg (optional)} */
+function dopeCompute(o){
+  const sightM = o.sightCm/100;
+  let lo=-0.01, hi=0.06;
+  for(let i=0;i<45;i++){
+    const mid=(lo+hi)/2, p=dopeAt(dopeRun(o.v0,o.bc,o.model,mid,o.zeroM+1), o.zeroM);
+    if(!p) return null;
+    if(p[1] < sightM) lo=mid; else hi=mid;
+  }
+  const theta=(lo+hi)/2, pts=dopeRun(o.v0,o.bc,o.model,theta,DOPE_MAX+1), rows=[];
+  for(let d=DOPE_STEP; d<=DOPE_MAX; d+=DOPE_STEP){
+    const p=dopeAt(pts,d); if(!p) break;
+    const h=(p[1]-sightM)*100, mrad=-h*10/d;
+    rows.push({ d:d, v:p[2], E:o.massKg?0.5*o.massKg*p[2]*p[2]:null, h:h, mrad:mrad, moa:mrad*3.43774677 });
+  }
+  return rows;
+}
+function dopeParseKlick(s){ const m=/^(moa|mrad):([\d.]+)$/.exec(s||''); return m ? {unit:m[1], val:parseFloat(m[2])} : null; }
+function dopeClicks(row, klick){
+  const k = dopeParseKlick(klick); if(!k) return null;
+  return Math.round((k.unit==='moa'?row.moa:row.mrad)/k.val);
+}
+/* Zeilen mit Klicks und Marker-Zeile aufbereiten */
+function dopeDecorate(rows, klick, mark){
+  const out = rows.map(r=>Object.assign({}, r, {clicks:dopeClicks(r,klick)}));
+  let markAt = null, markIdx = -1;
+  if(mark>0){
+    for(let i=1;i<out.length;i++){
+      if(out[i-1].v>=mark && out[i].v<mark){
+        markIdx = i; markAt = out[i-1].d + (out[i-1].v-mark)/(out[i-1].v-out[i].v)*(out[i].d-out[i-1].d); break;
+      }
+    }
+  }
+  return {rows:out, markAt:markAt, markIdx:markIdx};
+}
+function dopeNum(x, dec, plus){
+  if(x===null || x===undefined || isNaN(x)) return '–';
+  const r = Math.round(Math.abs(x)*Math.pow(10,dec))/Math.pow(10,dec);
+  const s = r.toFixed(dec).replace('.',',');
+  if(r===0) return s;
+  return (x<0?'−':(plus?'+':''))+s;
+}
+
 /* ================= Geschoss-Stammliste ================= */
 function emptyBullet(){
-  return { id:uid(), hersteller:'', bezeichnung:'', gewichtG:'', gewichtGr:'', bc:'', durchmesser:'', notizen:'', anlagen:[] };
+  return { id:uid(), hersteller:'', bezeichnung:'', gewichtG:'', gewichtGr:'', bc:'', bcModell:'G1', durchmesser:'', notizen:'', anlagen:[] };
 }
 function bulletSortFn(a,b){ return ((a.hersteller||'')+' '+(a.bezeichnung||'')).localeCompare((b.hersteller||'')+' '+(b.bezeichnung||'')); }
 function bulletLabel(b){
@@ -1090,7 +1191,7 @@ function buildEntryPdfString(caliberName,e){
 
   // Kaliber prominent
   c+=tAt(L,TOP-52,'F1',16,caliberName||'-');
-  if(e.standard) c+=tAt(400,TOP-52,'F1',11,'★ STANDARDLADUNG');
+  if(e.standard) c+=tAt(400,TOP-52,'F1',11,'STANDARDLADUNG');
   else if(e.jagdtauglich) c+=tAt(400,TOP-52,'F1',10,'JAGDLICH GEEIGNET');
   c+=lineAt(L,TOP-62,545,TOP-62,0.5);
 
@@ -1344,7 +1445,7 @@ function labelContentAt(tx,ty,caliberName,e){
   c+=tAt(14,H-86,'F2',7.5,'Hülse: '+(e.huelseHersteller||'-')+(e.huelseMal!==''?' ('+e.huelseMal+'x)':'')+'   AZH: '+(e.azhTyp||'-'));
   c+=tAt(14,H-98,'F2',7.5,'L6: '+(e.oal?e.oal+' mm':'-')+(e.ogive?'   Ogive: '+e.ogive+' mm':''));
   if(e.v0) c+=tAt(14,H-110,'F2',7.5,'V0: '+e.v0+' m/s');
-  const flagTxt=[e.anzahl?e.anzahl+' Stk':'', e.standard?'★ Standard':'', e.jagdtauglich?'Jagd':''].filter(Boolean).join('   ');
+  const flagTxt=[e.anzahl?e.anzahl+' Stk':'', e.standard?'Standard':'', e.jagdtauglich?'Jagd':''].filter(Boolean).join('   ');
   if(flagTxt) c+=tAt(14,H-122,'F1',7.5,flagTxt);
   c+=tAt(14,12,'F3',6.5,'geladen: '+e.datum);
   c+='Q\n';
@@ -1370,6 +1471,140 @@ function buildLabelSheetPdf(caliberName,e){
     }
   }
   return assemblePdf(c,'595 842');
+}
+
+
+/* ---- Dope Card: Oberfläche ---- */
+const DOPE_UI_KEY = 'ladebuch-dope';
+let dopeUi = (function(){
+  try{
+    const o = JSON.parse(localStorage.getItem(DOPE_UI_KEY)||'{}');
+    return { weaponByCal: (o.weaponByCal && typeof o.weaponByCal==='object') ? o.weaponByCal : {}, unit: o.unit==='mrad'?'mrad':'moa', mark: DOPE_MARKS.indexOf(+o.mark)>=0 ? +o.mark : 600 };
+  }catch(_){ return { weaponByCal:{}, unit:'moa', mark:600 }; }
+})();
+function dopeUiSave(){ try{ localStorage.setItem(DOPE_UI_KEY, JSON.stringify(dopeUi)); }catch(_){} }
+function setDopeUnit(u){ dopeUi.unit = (u==='mrad'?'mrad':'moa'); dopeUiSave(); render(); }
+function setDopeMark(v){ dopeUi.mark = parseInt(v,10)||0; dopeUiSave(); render(); }
+function setDopeWeapon(calId,wid){ dopeUi.weaponByCal[calId] = wid; dopeUiSave(); render(); }
+function normCal(s){ return (s||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+function dopeWeaponFor(c){
+  if(!weapons.length) return null;
+  const sel = dopeUi.weaponByCal[c.id] && weaponById(dopeUi.weaponByCal[c.id]);
+  if(sel) return sel;
+  const cn = normCal(c.name);
+  const hit = cn && weapons.find(w=>{ const wk=normCal(w.kaliber); return wk && (wk===cn || cn.indexOf(wk)>=0 || wk.indexOf(cn)>=0); });
+  return hit || weapons[0];
+}
+function dopeParams(c,e){
+  const w = dopeWeaponFor(c);
+  const b = e.bulletId ? bulletById(e.bulletId) : null;
+  const v0 = parseFloat(e.v0), bc = b ? parseFloat(b.bc) : NaN;
+  const sight = w ? parseFloat(w.visierhoehe) : NaN;
+  const zeroRaw = w ? parseFloat(w.einschiess) : NaN;
+  const missing = [];
+  if(!b) missing.push('Geschoss aus der Stammliste zuordnen (Ladung bearbeiten)');
+  else if(!(bc>0)) missing.push('BC beim Geschoss „'+bulletLabel(b)+'“ eintragen (Reiter Geschosse)');
+  if(!(v0>200 && v0<1500)) missing.push('V0 der Ladung eintragen (m/s)');
+  if(!w) missing.push('Waffe anlegen (Reiter Waffen)');
+  else if(!(sight>0 && sight<20)) missing.push('Visierhöhe bei der Waffe „'+w.name+'“ eintragen (Reiter Waffen)');
+  let massKg = null;
+  if(b){ const g=parseFloat(b.gewichtG), gr=parseFloat(b.gewichtGr); massKg = g>0 ? g/1000 : (gr>0 ? gr*GR_TO_G/1000 : null); }
+  return { w:w, b:b, missing:missing, klick: (w&&w.klick)||'',
+    o:{ v0:v0, bc:bc, model:(b&&b.bcModell==='G7')?'G7':'G1', sightCm:sight, zeroM:(zeroRaw>=20 && zeroRaw<=300)?zeroRaw:100, massKg:massKg } };
+}
+function dopeTable(c,e){
+  const p = dopeParams(c,e);
+  if(p.missing.length) return { p:p, dec:null };
+  const rows = dopeCompute(p.o);
+  if(!rows || !rows.length) return { p:p, dec:null, fail:true };
+  return { p:p, dec:dopeDecorate(rows, p.klick, dopeUi.mark) };
+}
+function dopeKorrVal(r){ return dopeUi.unit==='mrad' ? dopeNum(r.mrad,2,true) : dopeNum(r.moa,1,true); }
+function dopeFootText(p){
+  return 'Berechnet, nicht gemessen · Punktmasse, '+p.o.model+'-BC '+String(p.o.bc).replace('.',',')+' · V0 '+String(p.o.v0).replace('.',',')+' m/s · Visierhöhe '+String(p.o.sightCm).replace('.',',')+' cm · eingeschossen auf '+p.o.zeroM+' m · Normatmosphäre 15 °C / 1013 hPa. Höhe = Treffpunkt zur Visierlinie (− = tiefer). Korrektur = Verstellung nach oben.';
+}
+function renderDope(c,e){
+  const t = dopeTable(c,e), p = t.p, unitLbl = dopeUi.unit==='mrad'?'mrad':'MOA';
+  let h = '<div class="dope"><div class="dope-title"><span class="k">Dope Card</span><span class="dope-tag">berechnet, nicht gemessen</span></div>';
+  if(!t.dec){
+    h += '<p class="dope-missing">'+(t.fail?'Die Flugbahn konnte mit diesen Werten nicht berechnet werden. Bitte V0, BC, Visierhöhe und Einschussentfernung prüfen.':'Für die Dope Card fehlt noch:')+'</p>';
+    if(!t.fail) h += '<ul class="dope-missing-list">'+p.missing.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul>';
+    return h+'</div>';
+  }
+  h += '<div class="dope-ctl">';
+  if(weapons.length>1) h += '<select onchange="setDopeWeapon(\''+c.id+'\',this.value)" aria-label="Waffe">'+weapons.map(w=>'<option value="'+w.id+'" '+(w.id===p.w.id?'selected':'')+'>'+esc(w.name)+'</option>').join('')+'</select>';
+  else h += '<span class="hint">'+esc(p.w.name)+'</span>';
+  h += '<span class="dope-seg"><button class="btn btn-sm '+(dopeUi.unit==='moa'?'btn-brass':'btn-quiet')+'" onclick="setDopeUnit(\'moa\')">MOA</button><button class="btn btn-sm '+(dopeUi.unit==='mrad'?'btn-brass':'btn-quiet')+'" onclick="setDopeUnit(\'mrad\')">MRAD</button></span>';
+  h += '<select onchange="setDopeMark(this.value)" aria-label="Geschwindigkeitsmarke">'+DOPE_MARKS.map(m=>'<option value="'+m+'" '+(dopeUi.mark===m?'selected':'')+'>'+(m?'Marke '+m+' m/s':'Marke aus')+'</option>').join('')+'</select>';
+  h += '</div>';
+  const hasK = !!dopeParseKlick(p.klick);
+  h += '<div class="dope-scroll"><table><thead><tr><th>Entf. m</th><th>V m/s</th><th>E J</th><th>Höhe cm</th><th>Korr. '+unitLbl+'</th>'+(hasK?'<th>Klicks</th>':'')+'</tr></thead><tbody>';
+  const cols = hasK?6:5;
+  t.dec.rows.forEach((r,i)=>{
+    if(i===t.dec.markIdx) h += '<tr class="dm"><td colspan="'+cols+'">▼ ca. '+Math.round(t.dec.markAt)+' m: unter '+dopeUi.mark+' m/s</td></tr>';
+    const isZero = Math.abs(r.d-p.o.zeroM)<0.5;
+    h += '<tr class="'+(isZero?'dz':'')+'"><td>'+(isZero?'● ':'')+r.d+'</td><td>'+dopeNum(r.v,0)+'</td><td>'+(r.E!=null?dopeNum(r.E,0):'–')+'</td><td>'+dopeNum(r.h,1,true)+'</td><td>'+dopeKorrVal(r)+'</td>'+(hasK?'<td>'+(r.clicks===null?'–':dopeNum(r.clicks,0,true))+'</td>':'')+'</tr>';
+  });
+  h += '</tbody></table></div>';
+  if(dopeUi.mark>0 && t.dec.markAt===null){
+    const lastV = t.dec.rows[t.dec.rows.length-1].v, firstV = t.dec.rows[0].v;
+    h += '<p class="dope-note">'+(lastV>=dopeUi.mark ? 'Die Geschwindigkeit bleibt bis '+DOPE_MAX+' m über '+dopeUi.mark+' m/s.' : (firstV<dopeUi.mark ? 'Schon bei 20 m liegt die Geschwindigkeit unter '+dopeUi.mark+' m/s.' : ''))+'</p>';
+  }
+  if(!(Math.abs(p.o.zeroM/DOPE_STEP-Math.round(p.o.zeroM/DOPE_STEP))<1e-9)) h += '<p class="dope-note">Eingeschossen auf '+p.o.zeroM+' m (liegt zwischen den Tabellenzeilen).</p>';
+  h += '<p class="dope-note">'+esc(dopeFootText(p))+'</p>';
+  h += '<div class="entry-actions" style="margin-top:8px"><button class="btn btn-quiet btn-sm" onclick="openDopePdf(\''+c.id+'\',\''+e.id+'\')">Dope Card (PDF, A6)</button></div></div>';
+  return h;
+}
+
+/* A6-PDF (Latin-1, nur Helvetica/Courier) */
+function pdfAscii(s){ return String(s).replace(/−/g,'-').replace(/[–—]/g,'-').replace(/[▼●]/g,''); }
+function buildDopePdf(caliberName,e,t){
+  const p=t.p, dec=t.dec, L=18, R=280, TOP=402;
+  const pad=(s,n)=>String(s).padStart(n,' ');
+  const hasK=!!dopeParseKlick(p.klick), unitLbl=dopeUi.unit==='mrad'?'mrad':'MOA';
+  const num=(x,d,pl)=>pdfAscii(dopeNum(x,d,pl));
+  let c='';
+  c+=tAt(L,TOP,'F1',14,'DOPE CARD');
+  c+=tAt(R-96,TOP,'F3',6.5,'berechnet, nicht gemessen');
+  c+=lineAt(L,TOP-8,R,TOP-8,1);
+  let y=TOP-22;
+  c+=tAt(L,y,'F1',9.5,pdfAscii(caliberName||'-')+(e.pulverSorte?'  |  '+pdfAscii(e.pulverSorte)+' '+(e.pulverGr||'-')+' gr':'')); y-=11;
+  wrapText(pdfAscii(bulletLabel(p.b)),52).forEach(l=>{ c+=tAt(L,y,'F2',8,l); y-=10; });
+  const meta=['V0 '+String(p.o.v0).replace('.',',')+' m/s',p.o.model+'-BC '+String(p.o.bc).replace('.',','),'Visierhöhe '+String(p.o.sightCm).replace('.',',')+' cm','Null '+p.o.zeroM+' m'];
+  c+=tAt(L,y,'F3',7,meta.join('  ')); y-=9;
+  c+=tAt(L,y,'F3',7,pdfAscii(p.w.name)); y-=14;
+  const head=pad('Entf.',5)+pad('V',6)+pad('E',6)+pad('Höhe',7)+pad(unitLbl,7)+(hasK?pad('Klick',6):'');
+  const unitLine=pad('m',5)+pad('m/s',6)+pad('J',6)+pad('cm',7)+pad('',7)+(hasK?pad('',6):'');
+  c+=tAt(L,y,'F3',10,head); y-=9;
+  c+=tAt(L,y,'F3',7,unitLine); y-=5;
+  c+=lineAt(L,y,R,y,0.8); y-=13;
+  const RH=14.5;
+  dec.rows.forEach((r,i)=>{
+    if(i===dec.markIdx){
+      c+=lineAt(L,y+9,R,y+9,0.4);
+      c+=tAt(L,y,'F1',7.5,'ca. '+Math.round(dec.markAt)+' m: unter '+dopeUi.mark+' m/s'); y-=RH-2;
+    }
+    const isZero=Math.abs(r.d-p.o.zeroM)<0.5;
+    const korr=dopeUi.unit==='mrad'?num(r.mrad,2,true):num(r.moa,1,true);
+    const row=pad(r.d,5)+pad(num(r.v,0),6)+pad(r.E!=null?num(r.E,0):'-',6)+pad(num(r.h,1,true),7)+pad(korr,7)+(hasK?pad(r.clicks===null?'-':num(r.clicks,0,true),6):'');
+    if(isZero) c+='0.6 w '+(L-3)+' '+(y-3.5)+' '+(R-L+6)+' '+(RH-1)+' re S\n';
+    c+=tAt(L,y,'F3',10,row); y-=RH;
+  });
+  y-=2; c+=lineAt(L,y+8,R,y+8,0.8); y-=4;
+  const note='Berechnet, nicht gemessen. Punktmasse-Modell, '+p.o.model+', Normatmosphäre 15 °C / 1013 hPa, eingeschossen auf '+p.o.zeroM+' m. Höhe: Treffpunkt zur Visierlinie (- = tiefer). Korrektur: Verstellung nach oben ('+unitLbl+').';
+  wrapText(pdfAscii(note),62).forEach(l=>{ c+=tAt(L,y,'F2',6.8,l); y-=8.5; });
+  y-=2; c+=tAt(L,y,'F1',7.5,'Vor dem Jagdeinsatz bei 100 m und 200 m überprüfen.');
+  c+=tAt(L,10,'F3',6,'Ladung vom '+(e.datum||'-'));
+  return assemblePdf(c,'298 420');
+}
+function openDopePdf(cid,eid){
+  const c=state.find(x=>x.id===cid); if(!c) return;
+  const e=c.entries.find(x=>x.id===eid); if(!e) return;
+  const t=dopeTable(c,e); if(!t.dec){ alert('Für die Dope Card fehlen Angaben.'); return; }
+  const url=pdfBlobUrl(buildDopePdf(c.name,e,t));
+  const win=window.open(url,'_blank');
+  if(!win){ window.location.href=url; }
+  setTimeout(()=>URL.revokeObjectURL(url),20000);
 }
 
 /* ================= Journal-Gesamtdruck (window.print) ================= */
@@ -1569,6 +1804,7 @@ function renderEntry(c, e){
       </div>
       ${e.notizen?`<p class="notes">${esc(e.notizen)}</p>`:''}
       ${flagCount>0?`<div class="flags"><span class="flags-title">Erfasste Druckanzeichen</span><ul>${e.pressureFlags.map(i=>`<li>${PRESSURE_SIGNS[i]}</li>`).join('')}</ul></div>`:''}
+      ${open?renderDope(c,e):''}
       ${e.gruppeFoto?`<div class="detail-photo"><span class="k">Gruppierung</span><img src="${e.gruppeFoto}" alt="Gruppierung" onclick="window.open('${e.gruppeFoto}','_blank')"></div>`:''}
       <div class="label-preview-wrap">
         <span class="k">Box-Aufkleber · Vorschau</span>
@@ -1767,6 +2003,10 @@ function renderWeaponForm(){
       <div class="field"><label>Lauflänge (mm)</label><input type="number" step="1" value="${esc(w.lauflaenge)}" oninput="weaponFieldUpdate('lauflaenge',this.value)"></div>
       <div class="field"><label>Drall / Twist</label><input type="text" placeholder="1:11" value="${esc(w.drall)}" oninput="weaponFieldUpdate('drall',this.value)"></div>
       <div class="field field-wide"><label>Zielfernrohr / Optik</label><input type="text" placeholder="z. B. Swarovski Z8i 2-16x50" value="${esc(w.optik)}" oninput="weaponFieldUpdate('optik',this.value)"></div>
+      <div class="field"><label>Visierhöhe (cm)</label><input type="number" step="0.1" min="0" placeholder="5.5" value="${esc(w.visierhoehe||'')}" oninput="weaponFieldUpdate('visierhoehe',this.value)"></div>
+      <div class="field"><label>Eingeschossen auf (m)</label><input type="number" step="1" min="20" max="300" placeholder="100" value="${esc(w.einschiess||'')}" oninput="weaponFieldUpdate('einschiess',this.value)"></div>
+      <div class="field"><label>Klickwert Absehen</label><select onchange="weaponFieldUpdate('klick',this.value)">${KLICK_OPTS.map(o=>`<option value="${o[0]}" ${(w.klick||'')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>
+      <div class="field field-wide"><span class="hint">Visierhöhe = Abstand von der Mitte des Zielfernrohrs (Objektivtubus) zur Laufmitte, für die Dope Card. Klickwert ist optional.</span></div>
     </div>
     <div class="field notizen"><label>Notizen</label><textarea rows="2" oninput="weaponFieldUpdate('notizen',this.value)">${esc(w.notizen)}</textarea></div>
     <div class="form-actions">
@@ -1784,6 +2024,7 @@ function renderWeapon(w){
         <div class="weapon-name">${esc(w.name)}</div>
         <div class="weapon-sub">${[w.kaliber, w.lauflaenge?w.lauflaenge+' mm':'', w.drall?'Drall '+w.drall:''].filter(Boolean).map(esc).join(' · ')||'—'}</div>
         ${w.optik?`<div class="weapon-sub">${esc(w.optik)}</div>`:''}
+        ${(w.visierhoehe||w.klick)?`<div class="weapon-sub">${[w.visierhoehe?'Visierhöhe '+esc(w.visierhoehe)+' cm':'', w.visierhoehe?'eingeschossen auf '+esc(w.einschiess||'100')+' m':'', (KLICK_OPTS.find(o=>o[0]===(w.klick||''))||[,''])[1]!=='kein Klickwert'?esc((KLICK_OPTS.find(o=>o[0]===(w.klick||''))||[,''])[1]):''].filter(Boolean).join(' · ')}</div>`:''}
         ${w.notizen?`<div class="weapon-notes">${esc(w.notizen)}</div>`:''}
         <div class="weapon-used">${usedCount} Session${usedCount===1?'':'s'} verknüpft</div>
       </div>
@@ -1825,6 +2066,7 @@ function renderBulletForm(){
       <div class="field"><label>Gewicht (g)</label><input id="bf-gewichtG" type="number" step="0.01" value="${b.gewichtG}" oninput="bulletFieldUpdate('gewichtG',this.value)"></div>
       <div class="field"><label>Gewicht (gr)</label><input id="bf-gewichtGr" type="number" step="0.1" value="${b.gewichtGr}" oninput="bulletFieldUpdate('gewichtGr',this.value)"></div>
       <div class="field"><label>BC</label><input type="number" step="0.001" placeholder="0.398" value="${esc(b.bc)}" oninput="bulletFieldUpdate('bc',this.value)"></div>
+      <div class="field"><label>BC-Modell</label><select onchange="bulletFieldUpdate('bcModell',this.value)"><option value="G1" ${(b.bcModell||'G1')==='G1'?'selected':''}>G1</option><option value="G7" ${b.bcModell==='G7'?'selected':''}>G7</option></select></div>
       <div class="field"><label>Durchmesser (mm)</label><input type="number" step="0.001" placeholder="7.82" value="${esc(b.durchmesser)}" oninput="bulletFieldUpdate('durchmesser',this.value)"></div>
     </div>
     <div class="field notizen"><label>Notizen</label><textarea rows="2" oninput="bulletFieldUpdate('notizen',this.value)">${esc(b.notizen)}</textarea></div>
@@ -1863,7 +2105,7 @@ function renderBullet(b){
     <div class="weapon-head">
       <div class="weapon-main">
         <div class="weapon-name">${esc(bulletLabel(b))}</div>
-        <div class="bullet-sub">${[b.bc?'BC '+b.bc:'', b.durchmesser?'Ø '+b.durchmesser+' mm':''].filter(Boolean).join(' · ')||'—'}</div>
+        <div class="bullet-sub">${[b.bc?'BC '+b.bc+' '+(b.bcModell||'G1'):'', b.durchmesser?'Ø '+b.durchmesser+' mm':''].filter(Boolean).join(' · ')||'—'}</div>
         ${b.notizen?`<div class="weapon-notes">${esc(b.notizen)}</div>`:''}
         ${anlagen.length?`<div class="bullet-anlagen">${anlagen.map(a=>{
           const w=weaponById(a.weaponId);
