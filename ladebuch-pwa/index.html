@@ -443,7 +443,7 @@ header{margin-bottom:18px;}
   </div>
   <div class="head-actions">
     <button class="btn btn-quiet btn-sm" id="printBtn" onclick="window.print()">Ladebuch drucken</button>
-    <button class="btn btn-quiet btn-sm" id="cardBtn" onclick="openLadekartenPdf()">Ladekarten (PDF)</button>
+    <button class="btn btn-quiet btn-sm" id="cardBtn" onclick="openLadekartenPdf()">Ladekarten leer (PDF)</button>
   </div>
 </header>
 
@@ -1609,22 +1609,42 @@ function openDopePdf(cid,eid){
 }
 
 
-/* ---- Ladekarten: leere Karten zum Ausfüllen mit Stift (4 je A4, A6 hoch) ---- */
+/* ---- Ladekarten: 4 je A4 (A6 hoch); leer zum Ausfüllen mit Stift oder mit Werten einer Ladung vorbefüllt ---- */
 const LADEKARTE_DRUCK = [
   'Verschluss schwer','Ringfuge weg','Schlagbolzen aufgepilzt','Hütchen durchgeschlagen',
   'Hütchen lose','Boden aufgeweitet','Prägung abgeplattet'
 ];
-function ladekarteAt(x,y,W,H){
+function ladekarteDaten(c,e){
+  const b = e.bulletId ? bulletById(e.bulletId) : null;
+  const de = s=> /^\d{4}-\d{2}-\d{2}$/.test(s||'') ? s.slice(8)+'.'+s.slice(5,7)+'.'+s.slice(0,4) : (s||'');
+  const gew = b && b.gewichtGr ? b.gewichtGr : (e.geschossGewichtGr||'');
+  return {
+    kaliber:c.name, datum:de(e.datum), huelse:e.huelseHersteller, huelseMal:e.huelseMal,
+    azh:e.azhTyp, crimp:e.crimp, pulver:e.pulverSorte, gr:e.pulverGr, g:e.pulverG,
+    geschoss:bulletLabelFor(e)==='Ohne Zuordnung'?'':bulletLabelFor(e), gewicht:gew,
+    l6:e.oal, ogive:e.ogive, v0:e.v0, gruppe:e.gruppe, anzahl:e.anzahl,
+    flags:e.pressureFlags||[], jagd:!!e.jagdtauglich, standard:!!e.standard, etikett:!!e.etikettGedruckt, notizen:e.notizen
+  };
+}
+function ladekarteAt(x,y,W,H,d){
   const P=10, RH=26, GAP=8, iw=W-2*P;
   let c='', t=y+H-P;
   const GRAY='0.55 G\n', BLACK='0 G\n';
+  const val = v => (v===undefined||v===null) ? '' : pdfAscii(String(v)).replace(/\s+/g,' ').trim();
+  // Wert über der Schreiblinie; schrumpft bzw. kürzt bei Platzmangel
+  function put(px,py,w,v,font){
+    v=val(v); if(!v) return '';
+    let size=9.5; while(size>6.5 && v.length*size*0.52>w-3) size-=0.5;
+    const maxCh=Math.floor((w-3)/(size*0.52)); if(v.length>maxCh) v=v.slice(0,Math.max(1,maxCh-1))+'.';
+    return tAt(px+2,py,font||'F2',size,v);
+  }
   // Kopf
   c+=tAt(x+P,t-12,'F1',13,'LADEKARTE');
   c+=tAt(x+W-P-70,t-12,'F3',7,'NR.');
   c+=GRAY+lineAt(x+W-P-54,t-13,x+W-P,t-13,0.5)+BLACK;
   c+=lineAt(x+P,t-20,x+W-P,t-20,1);
   t-=26;
-  // Zeile mit beschrifteten Schreiblinien; cols=[[Beschriftung, Anteil],...]; liefert x-Positionen
+  // Zeile: cols=[[Beschriftung, Anteil, Wert],...]
   function row(cols){
     const sum=cols.reduce((a,b)=>a+b[1],0), avail=iw-GAP*(cols.length-1);
     let px=x+P; const pos=[];
@@ -1632,48 +1652,56 @@ function ladekarteAt(x,y,W,H){
       const w=avail*cl[1]/sum;
       c+=tAt(px,t-7,'F3',6,cl[0].toUpperCase());
       c+=GRAY+lineAt(px,t-RH+3,px+w,t-RH+3,0.5)+BLACK;
+      if(d) c+=put(px,t-RH+6,w,cl[2]);
       pos.push([px,w]); px+=w+GAP;
     });
     const r=t; t-=RH; return {top:r,pos:pos};
   }
-  function box(px,py,s){ return '0.6 w '+px+' '+py+' '+s+' '+s+' re S\n'; }
-  row([['Kaliber',0.62],['Datum',0.38]]);
-  row([['Hülse: Hersteller',0.68],['Anzahl Ladungen',0.32]]);
-  // Zündhütchen + Crimp (Ankreuzfelder)
-  const r3=row([['Zündhütchen',0.5],['Crimp',0.5]]);
-  { const cx=r3.pos[1][0], by=r3.top-RH+5;
-    [['ohne',0],['Taper',32],['Roll',68]].forEach(o=>{ c+=box(cx+o[1],by,6.5)+tAt(cx+o[1]+9,by+0.5,'F2',7.5,o[0]); });
+  function box(px,py,s,on){
+    let o='0.6 w '+px+' '+py+' '+s+' '+s+' re S\n';
+    if(on) o+=lineAt(px+1,py+1,px+s-1,py+s-1,1.1)+lineAt(px+1,py+s-1,px+s-1,py+1,1.1);
+    return o;
   }
-  row([['Pulver: Sorte',0.5],['Ladung gr',0.25],['Ladung g',0.25]]);
-  row([['Geschoss: Hersteller / Typ',0.7],['Gewicht gr',0.3]]);
-  row([['L6 Gesamtlänge mm',1],['Länge bis Ogive mm',1],['CBTO mm',1]]);
-  row([['V0 1',1],['2',1],['3',1],['4',1],['5',1],['Mittel m/s',1.5],['SD',0.9]]);
-  row([['Gruppe mm',1],['Distanz m',1],['Stück produziert',1.2]]);
+  d=d||null; const g=k=>d?d[k]:'';
+  row([['Kaliber',0.62,g('kaliber')],['Datum',0.38,g('datum')]]);
+  row([['Hülse: Hersteller',0.68,g('huelse')],['Anzahl Ladungen',0.32,g('huelseMal')]]);
+  const r3=row([['Zündhütchen',0.5,g('azh')],['Crimp',0.5,'']]);
+  { const cx=r3.pos[1][0], by=r3.top-RH+5;
+    [['ohne',0,'nein'],['Taper',32,'taper'],['Roll',68,'roll']].forEach(o=>{ c+=box(cx+o[1],by,6.5,d&&d.crimp===o[2])+tAt(cx+o[1]+9,by+0.5,'F2',7.5,o[0]); });
+  }
+  row([['Pulver: Sorte',0.5,g('pulver')],['Ladung gr',0.25,g('gr')],['Ladung g',0.25,g('g')]]);
+  row([['Geschoss: Hersteller / Typ',0.7,g('geschoss')],['Gewicht gr',0.3,g('gewicht')]]);
+  row([['L6 Gesamtlänge mm',1,g('l6')],['Länge bis Ogive mm',1,g('ogive')],['CBTO mm',1,'']]);
+  row([['V0 1',1,''],['2',1,''],['3',1,''],['4',1,''],['5',1,''],['Mittel m/s',1.5,g('v0')],['SD',0.9,'']]);
+  row([['Gruppe mm',1,g('gruppe')],['Distanz m',1,''],['Stück produziert',1.2,g('anzahl')]]);
   // Druckanzeichen
   t-=2;
   c+=tAt(x+P,t-6,'F3',6,'DRUCKANZEICHEN (ANKREUZEN)'); t-=10;
   const colW=iw/2, rh=9.6;
   LADEKARTE_DRUCK.forEach((s,i)=>{
     const col=i<4?0:1, r=i<4?i:i-4, px=x+P+col*colW, py=t-(r+1)*rh+1.5;
-    c+=box(px,py,5.5)+tAt(px+8,py+0.3,'F2',6.8,(i+1)+'  '+s);
+    c+=box(px,py,5.5,d&&d.flags.indexOf(i)>=0)+tAt(px+8,py+0.3,'F2',6.8,(i+1)+'  '+s);
   });
   t-=4*rh+4;
   // Status
-  const st=[['jagdlich geeignet',0],['Standard-Ladung',iw*0.37],['Aufkleber gedruckt',iw*0.72]];
-  st.forEach(o=>{ c+=box(x+P+o[1],t-9,6.5)+tAt(x+P+o[1]+9,t-8.5,'F2',7,o[0]); });
+  [['jagdlich geeignet',0,'jagd'],['Standard-Ladung',iw*0.37,'standard'],['Aufkleber gedruckt',iw*0.72,'etikett']].forEach(o=>{
+    c+=box(x+P+o[1],t-9,6.5,d&&d[o[2]])+tAt(x+P+o[1]+9,t-8.5,'F2',7,o[0]);
+  });
   t-=18;
-  // Notizen: so viele Linien wie Platz ist
+  // Notizen
   c+=tAt(x+P,t-6,'F3',6,'NOTIZEN'); t-=8;
-  c+=GRAY;
-  for(let ly=t-14; ly>y+P; ly-=14) c+=lineAt(x+P,ly,x+W-P,ly,0.4);
-  c+=BLACK;
+  const lines=[]; for(let ly=t-14; ly>y+P; ly-=14) lines.push(ly);
+  c+=GRAY; lines.forEach(ly=>{ c+=lineAt(x+P,ly,x+W-P,ly,0.4); }); c+=BLACK;
+  if(d && val(d.notizen)){
+    wrapText(val(d.notizen),64).slice(0,lines.length).forEach((l,i)=>{ c+=tAt(x+P+2,lines[i]+3,'F2',8,l); });
+  }
   return c;
 }
-function buildLadekartenPdf(){
+/* d (optional): Daten einer Ladung für die erste Karte; die übrigen drei bleiben leer */
+function buildLadekartenPdf(d){
   const M=14, W=(595-2*M)/2, H=(842-2*M)/2;
-  let c='';
-  for(let r=0;r<2;r++) for(let col=0;col<2;col++) c+=ladekarteAt(M+col*W, M+(1-r)*H, W, H);
-  // Schnittlinien (gestrichelt) rund um die vier Karten
+  let c='', n=0;
+  for(let r=0;r<2;r++) for(let col=0;col<2;col++){ c+=ladekarteAt(M+col*W, M+(1-r)*H, W, H, n===0?d:null); n++; }
   c+='0.5 w 0.4 G [3 3] 0 d\n';
   for(let i=0;i<=2;i++){
     c+=lineAt(M+i*W,M,M+i*W,842-M,0.5);
@@ -1682,8 +1710,13 @@ function buildLadekartenPdf(){
   c+='[] 0 d 0 G\n';
   return assemblePdf(c,'595 842');
 }
-function openLadekartenPdf(){
-  const url=pdfBlobUrl(buildLadekartenPdf());
+function openLadekartenPdf(cid,eid){
+  let d=null;
+  if(cid&&eid){
+    const c=state.find(x=>x.id===cid), e=c&&c.entries.find(x=>x.id===eid);
+    if(!e) return; d=ladekarteDaten(c,e);
+  }
+  const url=pdfBlobUrl(buildLadekartenPdf(d));
   const win=window.open(url,'_blank');
   if(!win){ window.location.href=url; }
   setTimeout(()=>URL.revokeObjectURL(url),20000);
@@ -1910,6 +1943,7 @@ function renderEntry(c, e){
         <button class="btn btn-quiet btn-sm" onclick='startDuplicateEntry(${JSON.stringify(e).replace(/'/g,"&#39;")})'>Duplizieren</button>
         <button class="btn btn-quiet btn-sm" onclick="openPdf('entry','${c.id}','${e.id}')">Protokoll (PDF)</button>
         <button class="btn btn-quiet btn-sm" onclick="openPdf('label','${c.id}','${e.id}')">Aufkleber-Bogen (PDF)</button>
+        <button class="btn btn-quiet btn-sm" onclick="openLadekartenPdf('${c.id}','${e.id}')">Ladekarte (PDF)</button>
         <button class="btn btn-danger btn-sm" onclick="deleteEntry('${c.id}','${e.id}')">Löschen</button>
       </div>
     </div>
