@@ -443,6 +443,7 @@ header{margin-bottom:18px;}
   </div>
   <div class="head-actions">
     <button class="btn btn-quiet btn-sm" id="printBtn" onclick="window.print()">Ladebuch drucken</button>
+    <button class="btn btn-quiet btn-sm" id="cardBtn" onclick="openLadekartenPdf()">Ladekarten (PDF)</button>
   </div>
 </header>
 
@@ -1607,6 +1608,87 @@ function openDopePdf(cid,eid){
   setTimeout(()=>URL.revokeObjectURL(url),20000);
 }
 
+
+/* ---- Ladekarten: leere Karten zum Ausfüllen mit Stift (4 je A4, A6 hoch) ---- */
+const LADEKARTE_DRUCK = [
+  'Verschluss schwer','Ringfuge weg','Schlagbolzen aufgepilzt','Hütchen durchgeschlagen',
+  'Hütchen lose','Boden aufgeweitet','Prägung abgeplattet'
+];
+function ladekarteAt(x,y,W,H){
+  const P=10, RH=26, GAP=8, iw=W-2*P;
+  let c='', t=y+H-P;
+  const GRAY='0.55 G\n', BLACK='0 G\n';
+  // Kopf
+  c+=tAt(x+P,t-12,'F1',13,'LADEKARTE');
+  c+=tAt(x+W-P-70,t-12,'F3',7,'NR.');
+  c+=GRAY+lineAt(x+W-P-54,t-13,x+W-P,t-13,0.5)+BLACK;
+  c+=lineAt(x+P,t-20,x+W-P,t-20,1);
+  t-=26;
+  // Zeile mit beschrifteten Schreiblinien; cols=[[Beschriftung, Anteil],...]; liefert x-Positionen
+  function row(cols){
+    const sum=cols.reduce((a,b)=>a+b[1],0), avail=iw-GAP*(cols.length-1);
+    let px=x+P; const pos=[];
+    cols.forEach(cl=>{
+      const w=avail*cl[1]/sum;
+      c+=tAt(px,t-7,'F3',6,cl[0].toUpperCase());
+      c+=GRAY+lineAt(px,t-RH+3,px+w,t-RH+3,0.5)+BLACK;
+      pos.push([px,w]); px+=w+GAP;
+    });
+    const r=t; t-=RH; return {top:r,pos:pos};
+  }
+  function box(px,py,s){ return '0.6 w '+px+' '+py+' '+s+' '+s+' re S\n'; }
+  row([['Kaliber',0.62],['Datum',0.38]]);
+  row([['Hülse: Hersteller',0.68],['Anzahl Ladungen',0.32]]);
+  // Zündhütchen + Crimp (Ankreuzfelder)
+  const r3=row([['Zündhütchen',0.5],['Crimp',0.5]]);
+  { const cx=r3.pos[1][0], by=r3.top-RH+5;
+    [['ohne',0],['Taper',32],['Roll',68]].forEach(o=>{ c+=box(cx+o[1],by,6.5)+tAt(cx+o[1]+9,by+0.5,'F2',7.5,o[0]); });
+  }
+  row([['Pulver: Sorte',0.5],['Ladung gr',0.25],['Ladung g',0.25]]);
+  row([['Geschoss: Hersteller / Typ',0.7],['Gewicht gr',0.3]]);
+  row([['L6 Gesamtlänge mm',1],['Länge bis Ogive mm',1],['CBTO mm',1]]);
+  row([['V0 1',1],['2',1],['3',1],['4',1],['5',1],['Mittel m/s',1.5],['SD',0.9]]);
+  row([['Gruppe mm',1],['Distanz m',1],['Stück produziert',1.2]]);
+  // Druckanzeichen
+  t-=2;
+  c+=tAt(x+P,t-6,'F3',6,'DRUCKANZEICHEN (ANKREUZEN)'); t-=10;
+  const colW=iw/2, rh=9.6;
+  LADEKARTE_DRUCK.forEach((s,i)=>{
+    const col=i<4?0:1, r=i<4?i:i-4, px=x+P+col*colW, py=t-(r+1)*rh+1.5;
+    c+=box(px,py,5.5)+tAt(px+8,py+0.3,'F2',6.8,(i+1)+'  '+s);
+  });
+  t-=4*rh+4;
+  // Status
+  const st=[['jagdlich geeignet',0],['Standard-Ladung',iw*0.37],['Aufkleber gedruckt',iw*0.72]];
+  st.forEach(o=>{ c+=box(x+P+o[1],t-9,6.5)+tAt(x+P+o[1]+9,t-8.5,'F2',7,o[0]); });
+  t-=18;
+  // Notizen: so viele Linien wie Platz ist
+  c+=tAt(x+P,t-6,'F3',6,'NOTIZEN'); t-=8;
+  c+=GRAY;
+  for(let ly=t-14; ly>y+P; ly-=14) c+=lineAt(x+P,ly,x+W-P,ly,0.4);
+  c+=BLACK;
+  return c;
+}
+function buildLadekartenPdf(){
+  const M=14, W=(595-2*M)/2, H=(842-2*M)/2;
+  let c='';
+  for(let r=0;r<2;r++) for(let col=0;col<2;col++) c+=ladekarteAt(M+col*W, M+(1-r)*H, W, H);
+  // Schnittlinien (gestrichelt) rund um die vier Karten
+  c+='0.5 w 0.4 G [3 3] 0 d\n';
+  for(let i=0;i<=2;i++){
+    c+=lineAt(M+i*W,M,M+i*W,842-M,0.5);
+    c+=lineAt(M,M+i*H,595-M,M+i*H,0.5);
+  }
+  c+='[] 0 d 0 G\n';
+  return assemblePdf(c,'595 842');
+}
+function openLadekartenPdf(){
+  const url=pdfBlobUrl(buildLadekartenPdf());
+  const win=window.open(url,'_blank');
+  if(!win){ window.location.href=url; }
+  setTimeout(()=>URL.revokeObjectURL(url),20000);
+}
+
 /* ================= Journal-Gesamtdruck (window.print) ================= */
 function buildPrintArea(){
   if(view==='schiess'){ buildPrintAreaSchiess(); return; }
@@ -1952,6 +2034,7 @@ function render(){
   // Druck-Button kontextabhängig
   const pb=document.getElementById('printBtn');
   if(pb){
+    const cb=document.getElementById('cardBtn'); if(cb) cb.style.display = (view==='lade'?'':'none');
     if(view==='waffen'||view==='geschosse'){ pb.style.display='none'; }
     else { pb.style.display=''; pb.textContent = (view==='schiess'?'Schießbuch drucken':'Ladebuch drucken'); }
   }

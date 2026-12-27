@@ -1,6 +1,6 @@
 // Ladebuch – Service Worker
 // Cached die App-Dateien, damit alles auch komplett offline funktioniert.
-const CACHE = "ladebuch-v22";
+const CACHE = "ladebuch-v23";
 const ASSETS = [
   "./",
   "./index.html",
